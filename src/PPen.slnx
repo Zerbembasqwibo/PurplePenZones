@@ -127,6 +127,9 @@
     <Project Path="PurplePen_Tests/PurplePen_Tests.csproj" Id="0690d25c-7696-4b7a-9aab-fbbcafd0eef5">
       <Build Solution="Debug|x86" Project="false" />
     </Project>
+    <Project Path="PurplePenZones.Tests/PurplePenZones.Tests.csproj">
+      <BuildType Solution="StorePkg|*" Project="Release" />
+    </Project>
   </Folder>
   <Folder Name="/Testing/">
     <Project Path="Testing/TestUtil.GdiPlus/TestUtil.GdiPlus.csproj" Id="ee6855fe-064e-4f2b-898c-93f1258b48f5">
