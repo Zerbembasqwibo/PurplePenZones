@@ -108,6 +108,55 @@ namespace PurplePen.Zones
             return PolylineLength(polygon) + Distance(polygon[polygon.Count - 1], polygon[0]);
         }
 
+        /// <summary>
+        /// Parallel hatch lines inside a polygon. The lines run at angleDegrees (0 = along the x axis,
+        /// counterclockwise), spacing apart, and are shifted sideways by offset, so that several
+        /// hatch patterns with the same angle and spacing but different offsets lie side by side.
+        /// </summary>
+        public static List<PointF[]> HatchLines(IReadOnlyList<PointF> polygon, double angleDegrees, double spacing, double offset)
+        {
+            List<PointF[]> result = new List<PointF[]>();
+            int n = polygon.Count;
+            if (n < 3 || spacing <= 0)
+                return result;
+
+            // Rotate the polygon so that the hatch lines become horizontal lines y = c.
+            double angle = angleDegrees * Math.PI / 180;
+            double cos = Math.Cos(angle), sin = Math.Sin(angle);
+            double[] xs = new double[n], ys = new double[n];
+            double minY = double.MaxValue, maxY = double.MinValue;
+            for (int i = 0; i < n; ++i) {
+                xs[i] = polygon[i].X * cos + polygon[i].Y * sin;
+                ys[i] = -polygon[i].X * sin + polygon[i].Y * cos;
+                minY = Math.Min(minY, ys[i]);
+                maxY = Math.Max(maxY, ys[i]);
+            }
+
+            double first = Math.Ceiling((minY - offset) / spacing) * spacing + offset;
+            for (double c = first; c <= maxY; c += spacing) {
+                // Crossings of y = c with the edges, using half-open intervals so vertices count once.
+                List<double> crossings = new List<double>();
+                for (int i = 0, j = n - 1; i < n; j = i++) {
+                    if ((ys[i] > c) != (ys[j] > c)) {
+                        double t = (c - ys[j]) / (ys[i] - ys[j]);
+                        crossings.Add(xs[j] + t * (xs[i] - xs[j]));
+                    }
+                }
+                crossings.Sort();
+                for (int k = 0; k + 1 < crossings.Count; k += 2) {
+                    if (crossings[k + 1] - crossings[k] <= Epsilon)
+                        continue;
+                    result.Add(new[] { Unrotate(crossings[k], c, cos, sin), Unrotate(crossings[k + 1], c, cos, sin) });
+                }
+            }
+            return result;
+        }
+
+        static PointF Unrotate(double x, double y, double cos, double sin)
+        {
+            return new PointF((float)(x * cos - y * sin), (float)(x * sin + y * cos));
+        }
+
         /// <summary>Converts a length in map millimeters to meters in the terrain.</summary>
         public static double MapMmToMeters(double mm, double mapScale) => mm * mapScale / 1000.0;
 
