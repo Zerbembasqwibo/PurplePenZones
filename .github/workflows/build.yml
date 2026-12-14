@@ -1,0 +1,36 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Zones and corridors: core library and its tests, on Linux.
+  zones-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test zones and corridors
+        run: dotnet test src/PurplePenZones.Tests/PurplePenZones.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+
+  # The Avalonia application on Windows, published as a self-contained program to download.
+  windows-app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test zones and corridors
+        run: dotnet test src/PurplePenZones.Tests/PurplePenZones.Tests.csproj --configuration Release
+      - name: Publish Avalonia app
+        run: dotnet publish src/AvPurplePen/AvPurplePen.csproj --configuration Release --framework net10.0-windows --runtime win-x64 --self-contained true --output publish/PurplePenZones-win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PurplePenZones-win-x64
+          path: publish/PurplePenZones-win-x64
+          retention-days: 14
