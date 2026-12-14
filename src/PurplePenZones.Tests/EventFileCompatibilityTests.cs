@@ -42,24 +42,41 @@ namespace PurplePenZones.Tests
             Assert.IsTrue(end > 0);
             string withZones = text.Substring(0, end) + ZonesElement + text.Substring(end);
 
+            // With a print area in the file, the reader doesn't open the map file, which would
+            // need graphics services that aren't set up in this test.
+            text = WithPrintArea(text);
+            withZones = WithPrintArea(withZones);
+
             string tempFile = Path.Combine(Path.GetTempPath(), "zones-compat-" + Guid.NewGuid().ToString("N") + ".ppen");
+            string plainFile = Path.Combine(Path.GetTempPath(), "zones-compat-plain-" + Guid.NewGuid().ToString("N") + ".ppen");
             try {
                 File.WriteAllText(tempFile, withZones);
+                File.WriteAllText(plainFile, text);
 
                 EventDB plain = new EventDB(new UndoMgr(10));
-                plain.Load(original);
+                plain.Load(plainFile);
 
                 EventDB zoned = new EventDB(new UndoMgr(10));
                 zoned.Load(tempFile);
                 zoned.Validate();
 
+                Assert.IsTrue(plain.AllControlPointPairs.Any());
                 Assert.AreEqual(plain.AllControlPointPairs.Count(), zoned.AllControlPointPairs.Count());
                 Assert.AreEqual(plain.AllCoursePairs.Count(), zoned.AllCoursePairs.Count());
                 Assert.AreEqual(plain.AllSpecialPairs.Count(), zoned.AllSpecialPairs.Count());
             }
             finally {
                 File.Delete(tempFile);
+                File.Delete(plainFile);
             }
+        }
+
+        static string WithPrintArea(string eventText)
+        {
+            const string printArea = "    <print-area automatic=\"true\" restrict-to-page-size=\"true\" left=\"0\" top=\"0\" right=\"0\" bottom=\"0\" page-width=\"1100\" page-height=\"1700\" page-margins=\"25\" page-landscape=\"true\" />\r\n";
+            int index = eventText.IndexOf("</event>", StringComparison.Ordinal);
+            Assert.IsTrue(index > 0);
+            return eventText.Substring(0, index) + printArea + "  " + eventText.Substring(index);
         }
     }
 }
