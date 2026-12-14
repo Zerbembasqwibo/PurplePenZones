@@ -1,0 +1,65 @@
+using System;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PurplePen;
+using PurplePen.MapModel;
+
+namespace PurplePenZones.Tests
+{
+    /// <summary>
+    /// Checks that an event file with zones and corridors still opens in the unchanged
+    /// event reader of PurplePen, which is what the original program uses.
+    /// </summary>
+    [TestClass]
+    public class EventFileCompatibilityTests
+    {
+        static string FindTestFile(string name)
+        {
+            for (DirectoryInfo dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
+                string candidate = Path.Combine(dir.FullName, "TestFiles", name);
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+            throw new FileNotFoundException(name);
+        }
+
+        const string ZonesElement =
+            "  <zones-and-corridors version=\"1\">\n" +
+            "    <terminal id=\"1\" kind=\"start\" x=\"10\" y=\"10\" />\n" +
+            "    <zone id=\"2\" kind=\"game-refuge-taped-continuous\" tape-type=\"blå/gul\">\n" +
+            "      <location x=\"0\" y=\"0\" /><location x=\"10\" y=\"0\" /><location x=\"10\" y=\"10\" />\n" +
+            "    </zone>\n" +
+            "    <corridor id=\"3\" level=\"orange\"><location x=\"0\" y=\"0\" /><start terminal=\"1\" /></corridor>\n" +
+            "  </zones-and-corridors>\n";
+
+        [TestMethod]
+        public void OriginalReaderIgnoresZonesAtEndOfFile()
+        {
+            string original = FindTestFile("sampleevent2.ppen");
+            string text = File.ReadAllText(original);
+            int end = text.LastIndexOf("</course-scribe-event>", StringComparison.Ordinal);
+            Assert.IsTrue(end > 0);
+            string withZones = text.Substring(0, end) + ZonesElement + text.Substring(end);
+
+            string tempFile = Path.Combine(Path.GetTempPath(), "zones-compat-" + Guid.NewGuid().ToString("N") + ".ppen");
+            try {
+                File.WriteAllText(tempFile, withZones);
+
+                EventDB plain = new EventDB(new UndoMgr(10));
+                plain.Load(original);
+
+                EventDB zoned = new EventDB(new UndoMgr(10));
+                zoned.Load(tempFile);
+                zoned.Validate();
+
+                Assert.AreEqual(plain.AllControlPointPairs.Count(), zoned.AllControlPointPairs.Count());
+                Assert.AreEqual(plain.AllCoursePairs.Count(), zoned.AllCoursePairs.Count());
+                Assert.AreEqual(plain.AllSpecialPairs.Count(), zoned.AllSpecialPairs.Count());
+            }
+            finally {
+                File.Delete(tempFile);
+            }
+        }
+    }
+}
