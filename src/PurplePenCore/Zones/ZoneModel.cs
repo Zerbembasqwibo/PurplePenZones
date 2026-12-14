@@ -1,0 +1,259 @@
+// Zones and corridors for PurplePen (PurplePenZones fork).
+// Planning objects: zones (areas or lines) and corridors ("stråk").
+// All coordinates are map coordinates in millimeters, like the rest of PurplePen.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+
+namespace PurplePen.Zones
+{
+    /// <summary>
+    /// Kinds of zone. The numeric values are not stored in files (ZoneKindInfo.ToFileText is),
+    /// so new kinds can be added anywhere.
+    /// </summary>
+    public enum ZoneKind
+    {
+        GameRefugeUnmarked,            // viltzon, not shown on the competition map
+        GameRefugeOnMap,               // viltzon, shown as 709 without boundary line (not taped)
+        GameRefugeTapedContinuous,     // viltzon, 709 with solid boundary line (continuous tape)
+        GameRefugeTapedIntermittent,   // viltzon, 709 with dashed boundary line (intermittent tape)
+        Parking,                       // parking: an area, or a line along a road
+        Arena,
+        Transport,
+        NatureConsideration,           // speciell naturhänsyn
+        AvoidControls,                 // undvik kontroller här
+        PreferControls,                // lägg kontroller här
+        GoodMobileCoverage,
+        PoorMobileCoverage,
+    }
+
+    /// <summary>How the boundary of an out-of-bounds area (ISOM 2017-2 symbol 709) is drawn.</summary>
+    public enum OutOfBoundsBoundary
+    {
+        None,       // no marking in the terrain
+        Solid,      // continuous marking (tape) in the terrain
+        Dashed,     // intermittent marking in the terrain
+    }
+
+    /// <summary>Geometry of a parking zone.</summary>
+    public enum ParkingLayout
+    {
+        Area,               // a parking area
+        LineParallel,       // cars parked along a road (längsparkering)
+        LinePerpendicular,  // cars parked across, side by side along a road (tvärsparkering)
+    }
+
+    public static class ZoneKindInfo
+    {
+        /// <summary>
+        /// True if the zone is out of bounds: competitors may not enter it, it is printed on the
+        /// competition map as ISOM 709, and the shortest route has to go around it.
+        /// </summary>
+        public static bool IsOutOfBounds(ZoneKind kind)
+        {
+            return kind == ZoneKind.GameRefugeOnMap ||
+                   kind == ZoneKind.GameRefugeTapedContinuous ||
+                   kind == ZoneKind.GameRefugeTapedIntermittent;
+        }
+
+        /// <summary>
+        /// True if the zone limits where courses may go even though it is not on the map.
+        /// An unmarked game refuge must still be avoided by the course setter.
+        /// </summary>
+        public static bool BlocksCourses(ZoneKind kind)
+        {
+            return IsOutOfBounds(kind) || kind == ZoneKind.GameRefugeUnmarked;
+        }
+
+        /// <summary>True if this zone is printed on the competition map.</summary>
+        public static bool IsPrintedOnCompetitionMap(ZoneKind kind)
+        {
+            return IsOutOfBounds(kind);
+        }
+
+        /// <summary>Boundary line of the printed 709 area.</summary>
+        public static OutOfBoundsBoundary PrintedBoundary(ZoneKind kind)
+        {
+            switch (kind) {
+                case ZoneKind.GameRefugeTapedContinuous: return OutOfBoundsBoundary.Solid;
+                case ZoneKind.GameRefugeTapedIntermittent: return OutOfBoundsBoundary.Dashed;
+                default: return OutOfBoundsBoundary.None;
+            }
+        }
+
+        /// <summary>True if the zone boundary is taped in the terrain (counts in the tape list).</summary>
+        public static bool IsTaped(ZoneKind kind)
+        {
+            return PrintedBoundary(kind) != OutOfBoundsBoundary.None;
+        }
+
+        /// <summary>Text used in files. Stable: never change.</summary>
+        public static string ToFileText(ZoneKind kind)
+        {
+            switch (kind) {
+                case ZoneKind.GameRefugeUnmarked: return "game-refuge-unmarked";
+                case ZoneKind.GameRefugeOnMap: return "game-refuge-on-map";
+                case ZoneKind.GameRefugeTapedContinuous: return "game-refuge-taped-continuous";
+                case ZoneKind.GameRefugeTapedIntermittent: return "game-refuge-taped-intermittent";
+                case ZoneKind.Parking: return "parking";
+                case ZoneKind.Arena: return "arena";
+                case ZoneKind.Transport: return "transport";
+                case ZoneKind.NatureConsideration: return "nature-consideration";
+                case ZoneKind.AvoidControls: return "avoid-controls";
+                case ZoneKind.PreferControls: return "prefer-controls";
+                case ZoneKind.GoodMobileCoverage: return "good-mobile-coverage";
+                case ZoneKind.PoorMobileCoverage: return "poor-mobile-coverage";
+                default: throw new ArgumentOutOfRangeException(nameof(kind));
+            }
+        }
+
+        /// <summary>Parses text from a file. Returns false for unknown text, so newer files still load.</summary>
+        public static bool TryParseFileText(string text, out ZoneKind kind)
+        {
+            foreach (ZoneKind k in Enum.GetValues(typeof(ZoneKind))) {
+                if (ToFileText(k) == text) {
+                    kind = k;
+                    return true;
+                }
+            }
+            kind = ZoneKind.Arena;
+            return false;
+        }
+
+        public static string ParkingLayoutToFileText(ParkingLayout layout)
+        {
+            switch (layout) {
+                case ParkingLayout.Area: return "area";
+                case ParkingLayout.LineParallel: return "parallel";
+                case ParkingLayout.LinePerpendicular: return "perpendicular";
+                default: throw new ArgumentOutOfRangeException(nameof(layout));
+            }
+        }
+
+        public static bool TryParseParkingLayout(string text, out ParkingLayout layout)
+        {
+            foreach (ParkingLayout l in Enum.GetValues(typeof(ParkingLayout))) {
+                if (ParkingLayoutToFileText(l) == text) {
+                    layout = l;
+                    return true;
+                }
+            }
+            layout = ParkingLayout.Area;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A planning zone. Most zones are areas (a closed polygon). A parking zone laid out along
+    /// a road is an open polyline instead.
+    /// </summary>
+    public class Zone
+    {
+        public int Id;
+        public ZoneKind Kind;
+        public PointF[] Points = new PointF[0];   // polygon (closing point not repeated) or polyline
+        public ParkingLayout ParkingLayout = ParkingLayout.Area;  // only used when Kind is Parking
+        public string Name = "";
+        public string Comment = "";
+        public string TapeType = "";              // e.g. "blå/gul"; only used for taped zones
+
+        /// <summary>True if this zone is an open line rather than an area.</summary>
+        public bool IsLine => Kind == ZoneKind.Parking && ParkingLayout != ParkingLayout.Area;
+
+        public Zone Clone()
+        {
+            Zone z = (Zone)MemberwiseClone();
+            z.Points = (PointF[])Points.Clone();
+            return z;
+        }
+    }
+
+    /// <summary>
+    /// A start or finish that corridors can use. Usually it refers to a start or finish control
+    /// of the event (ControlPointId), but before courses exist it can be a free point.
+    /// </summary>
+    public class CorridorTerminal
+    {
+        public int Id;
+        public bool IsFinish;
+        public PointF Location;
+        public int ControlPointId;   // 0 if not tied to a control point of the event
+        public string Name = "";
+
+        public CorridorTerminal Clone() => (CorridorTerminal)MemberwiseClone();
+    }
+
+    /// <summary>
+    /// A corridor ("stråk"): an elongated area that courses of one difficulty level must stay in.
+    /// A level can have several corridors, overlapping, crossing or separate, and each corridor
+    /// can use any combination of the available starts and finishes.
+    /// </summary>
+    public class Corridor
+    {
+        public int Id;
+        public string Name = "";
+        public DifficultyLevel Level = DifficultyLevel.White;
+        public PointF[] Points = new PointF[0];   // polygon, closing point not repeated
+        public List<int> StartIds = new List<int>();     // CorridorTerminal ids
+        public List<int> FinishIds = new List<int>();    // CorridorTerminal ids
+        public bool Hidden;
+
+        public Corridor Clone()
+        {
+            Corridor c = (Corridor)MemberwiseClone();
+            c.Points = (PointF[])Points.Clone();
+            c.StartIds = new List<int>(StartIds);
+            c.FinishIds = new List<int>(FinishIds);
+            return c;
+        }
+    }
+
+    /// <summary>
+    /// All zone and corridor data of an event. Kept apart from the rest of the event so that
+    /// the fork touches as little of the original code as possible.
+    /// </summary>
+    public class ZoneData
+    {
+        public List<Zone> Zones = new List<Zone>();
+        public List<Corridor> Corridors = new List<Corridor>();
+        public List<CorridorTerminal> Terminals = new List<CorridorTerminal>();
+
+        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0;
+
+        public int NextId()
+        {
+            int max = 0;
+            foreach (Zone z in Zones) max = Math.Max(max, z.Id);
+            foreach (Corridor c in Corridors) max = Math.Max(max, c.Id);
+            foreach (CorridorTerminal t in Terminals) max = Math.Max(max, t.Id);
+            return max + 1;
+        }
+
+        public CorridorTerminal FindTerminal(int id) => Terminals.FirstOrDefault(t => t.Id == id);
+
+        public IEnumerable<Corridor> CorridorsOfLevel(DifficultyLevel level) => Corridors.Where(c => c.Level == level);
+
+        /// <summary>
+        /// Zones that competitors may not enter. The shortest route goes around these.
+        /// </summary>
+        public IEnumerable<Zone> OutOfBoundsZones() => Zones.Where(z => !z.IsLine && ZoneKindInfo.IsOutOfBounds(z.Kind));
+
+        /// <summary>
+        /// Zones that courses should keep out of: out-of-bounds zones and unmarked game refuges.
+        /// An unmarked game refuge does not stop competitors (they don't know about it), so it
+        /// does not change the shortest route, but controls and legs there give a warning.
+        /// </summary>
+        public IEnumerable<Zone> ZonesCoursesMustAvoid() => Zones.Where(z => !z.IsLine && ZoneKindInfo.BlocksCourses(z.Kind));
+
+        public ZoneData Clone()
+        {
+            ZoneData d = new ZoneData();
+            d.Zones = Zones.Select(z => z.Clone()).ToList();
+            d.Corridors = Corridors.Select(c => c.Clone()).ToList();
+            d.Terminals = Terminals.Select(t => t.Clone()).ToList();
+            return d;
+        }
+    }
+}

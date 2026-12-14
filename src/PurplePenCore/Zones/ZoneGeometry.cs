@@ -1,0 +1,121 @@
+// Zones and corridors for PurplePen (PurplePenZones fork).
+// Basic plane geometry used by zones and corridors. Self-contained (no external library),
+// so the fork adds no new package dependencies.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+
+namespace PurplePen.Zones
+{
+    public enum PointLocation { Outside, OnBoundary, Inside }
+
+    public static class ZoneGeometry
+    {
+        /// <summary>Tolerance in map millimeters for "on the line" tests.</summary>
+        public const double Epsilon = 1e-6;
+
+        public static double Cross(PointF o, PointF a, PointF b)
+        {
+            return ((double)a.X - o.X) * ((double)b.Y - o.Y) - ((double)a.Y - o.Y) * ((double)b.X - o.X);
+        }
+
+        public static double Distance(PointF a, PointF b)
+        {
+            double dx = (double)a.X - b.X, dy = (double)a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>Distance from point p to segment ab.</summary>
+        public static double DistanceToSegment(PointF p, PointF a, PointF b)
+        {
+            double dx = (double)b.X - a.X, dy = (double)b.Y - a.Y;
+            double len2 = dx * dx + dy * dy;
+            if (len2 == 0)
+                return Distance(p, a);
+            double t = (((double)p.X - a.X) * dx + ((double)p.Y - a.Y) * dy) / len2;
+            t = Math.Max(0, Math.Min(1, t));
+            double x = a.X + t * dx - p.X, y = a.Y + t * dy - p.Y;
+            return Math.Sqrt(x * x + y * y);
+        }
+
+        public static bool IsOnSegment(PointF p, PointF a, PointF b)
+        {
+            return DistanceToSegment(p, a, b) <= Epsilon;
+        }
+
+        /// <summary>
+        /// True if segments ab and cd cross at a single point that is strictly inside both.
+        /// Touching at an end point, or running along each other, does not count.
+        /// </summary>
+        public static bool SegmentsProperlyIntersect(PointF a, PointF b, PointF c, PointF d)
+        {
+            double d1 = Cross(c, d, a), d2 = Cross(c, d, b), d3 = Cross(a, b, c), d4 = Cross(a, b, d);
+            double scale1 = Distance(c, d), scale2 = Distance(a, b);
+            if (scale1 == 0 || scale2 == 0)
+                return false;
+            // Normalize to distances from the lines, so the tolerance is in millimeters.
+            d1 /= scale1; d2 /= scale1; d3 /= scale2; d4 /= scale2;
+            return ((d1 > Epsilon && d2 < -Epsilon) || (d1 < -Epsilon && d2 > Epsilon)) &&
+                   ((d3 > Epsilon && d4 < -Epsilon) || (d3 < -Epsilon && d4 > Epsilon));
+        }
+
+        /// <summary>Where a point lies relative to a polygon (closing point not repeated).</summary>
+        public static PointLocation Locate(PointF p, IReadOnlyList<PointF> polygon)
+        {
+            int n = polygon.Count;
+            if (n < 3)
+                return PointLocation.Outside;
+
+            bool inside = false;
+            for (int i = 0, j = n - 1; i < n; j = i++) {
+                PointF a = polygon[i], b = polygon[j];
+                if (IsOnSegment(p, a, b))
+                    return PointLocation.OnBoundary;
+                if ((a.Y > p.Y) != (b.Y > p.Y)) {
+                    double x = a.X + ((double)p.Y - a.Y) * ((double)b.X - a.X) / ((double)b.Y - a.Y);
+                    if (p.X < x)
+                        inside = !inside;
+                }
+            }
+            return inside ? PointLocation.Inside : PointLocation.Outside;
+        }
+
+        /// <summary>Area of a polygon in square map millimeters (always positive).</summary>
+        public static double Area(IReadOnlyList<PointF> polygon)
+        {
+            double sum = 0;
+            int n = polygon.Count;
+            for (int i = 0, j = n - 1; i < n; j = i++)
+                sum += ((double)polygon[j].X * polygon[i].Y) - ((double)polygon[i].X * polygon[j].Y);
+            return Math.Abs(sum) / 2;
+        }
+
+        /// <summary>Length of an open polyline in map millimeters.</summary>
+        public static double PolylineLength(IReadOnlyList<PointF> points)
+        {
+            double sum = 0;
+            for (int i = 1; i < points.Count; ++i)
+                sum += Distance(points[i - 1], points[i]);
+            return sum;
+        }
+
+        /// <summary>Perimeter of a closed polygon in map millimeters.</summary>
+        public static double Perimeter(IReadOnlyList<PointF> polygon)
+        {
+            if (polygon.Count < 2)
+                return 0;
+            return PolylineLength(polygon) + Distance(polygon[polygon.Count - 1], polygon[0]);
+        }
+
+        /// <summary>Converts a length in map millimeters to meters in the terrain.</summary>
+        public static double MapMmToMeters(double mm, double mapScale) => mm * mapScale / 1000.0;
+
+        /// <summary>Converts an area in square map millimeters to square meters in the terrain.</summary>
+        public static double MapMm2ToSquareMeters(double mm2, double mapScale)
+        {
+            double f = mapScale / 1000.0;
+            return mm2 * f * f;
+        }
+    }
+}

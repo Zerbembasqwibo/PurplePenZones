@@ -1,0 +1,228 @@
+// Zones and corridors for PurplePen (PurplePenZones fork).
+// Reading and writing zone data in the event file.
+//
+// The data is written as one <zones-and-corridors> element at the very end of the event file,
+// after all special objects. The original PurplePen reads its element types in a fixed order
+// and stops at the first element it doesn't expect, so it never reaches this element and
+// opens the file normally. (If the file is then saved from the original program, the zones
+// and corridors are lost.) Nothing here is stored as a new kind of special object, because
+// the original program rejects special kinds it doesn't know.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Xml;
+
+namespace PurplePen.Zones
+{
+    public static class ZoneXml
+    {
+        public const string ElementName = "zones-and-corridors";
+        public const int CurrentVersion = 1;
+
+        /// <summary>Writes the zone data. Writes nothing if there is no data.</summary>
+        public static void Write(XmlWriter writer, ZoneData data)
+        {
+            if (data == null || data.IsEmpty)
+                return;
+
+            writer.WriteStartElement(ElementName);
+            writer.WriteAttributeString("version", XmlConvert.ToString(CurrentVersion));
+
+            foreach (CorridorTerminal t in data.Terminals) {
+                writer.WriteStartElement("terminal");
+                writer.WriteAttributeString("id", XmlConvert.ToString(t.Id));
+                writer.WriteAttributeString("kind", t.IsFinish ? "finish" : "start");
+                writer.WriteAttributeString("x", XmlConvert.ToString(t.Location.X));
+                writer.WriteAttributeString("y", XmlConvert.ToString(t.Location.Y));
+                if (t.ControlPointId != 0)
+                    writer.WriteAttributeString("control", XmlConvert.ToString(t.ControlPointId));
+                if (!string.IsNullOrEmpty(t.Name))
+                    writer.WriteAttributeString("name", t.Name);
+                writer.WriteEndElement();
+            }
+
+            foreach (Zone z in data.Zones) {
+                writer.WriteStartElement("zone");
+                writer.WriteAttributeString("id", XmlConvert.ToString(z.Id));
+                writer.WriteAttributeString("kind", ZoneKindInfo.ToFileText(z.Kind));
+                if (z.Kind == ZoneKind.Parking)
+                    writer.WriteAttributeString("parking-layout", ZoneKindInfo.ParkingLayoutToFileText(z.ParkingLayout));
+                if (!string.IsNullOrEmpty(z.Name))
+                    writer.WriteAttributeString("name", z.Name);
+                if (!string.IsNullOrEmpty(z.TapeType))
+                    writer.WriteAttributeString("tape-type", z.TapeType);
+                WriteLocations(writer, z.Points);
+                if (!string.IsNullOrEmpty(z.Comment))
+                    writer.WriteElementString("comment", z.Comment);
+                writer.WriteEndElement();
+            }
+
+            foreach (Corridor c in data.Corridors) {
+                writer.WriteStartElement("corridor");
+                writer.WriteAttributeString("id", XmlConvert.ToString(c.Id));
+                writer.WriteAttributeString("level", DifficultyLevelInfo.ToFileText(c.Level));
+                if (!string.IsNullOrEmpty(c.Name))
+                    writer.WriteAttributeString("name", c.Name);
+                if (c.Hidden)
+                    writer.WriteAttributeString("hidden", "true");
+                WriteLocations(writer, c.Points);
+                foreach (int id in c.StartIds) {
+                    writer.WriteStartElement("start");
+                    writer.WriteAttributeString("terminal", XmlConvert.ToString(id));
+                    writer.WriteEndElement();
+                }
+                foreach (int id in c.FinishIds) {
+                    writer.WriteStartElement("finish");
+                    writer.WriteAttributeString("terminal", XmlConvert.ToString(id));
+                    writer.WriteEndElement();
+                }
+                writer.WriteEndElement();
+            }
+
+            writer.WriteEndElement();
+        }
+
+        static void WriteLocations(XmlWriter writer, PointF[] points)
+        {
+            foreach (PointF p in points) {
+                writer.WriteStartElement("location");
+                writer.WriteAttributeString("x", XmlConvert.ToString(p.X));
+                writer.WriteAttributeString("y", XmlConvert.ToString(p.Y));
+                writer.WriteEndElement();
+            }
+        }
+
+        /// <summary>
+        /// Reads zone data. The reader must be positioned on the start of the
+        /// &lt;zones-and-corridors&gt; element; it is left just after its end. Elements and
+        /// kinds this version doesn't know are skipped, so files from newer versions still load.
+        /// </summary>
+        public static ZoneData Read(XmlReader reader)
+        {
+            ZoneData data = new ZoneData();
+            if (reader.NodeType != XmlNodeType.Element || reader.Name != ElementName)
+                throw new XmlException($"Expected <{ElementName}>");
+
+            if (reader.IsEmptyElement) {
+                reader.Read();
+                return data;
+            }
+
+            reader.Read();
+            while (reader.NodeType != XmlNodeType.EndElement && !reader.EOF) {
+                if (reader.NodeType != XmlNodeType.Element) {
+                    reader.Read();
+                    continue;
+                }
+                switch (reader.Name) {
+                    case "terminal": ReadTerminal(reader, data); break;
+                    case "zone": ReadZone(reader, data); break;
+                    case "corridor": ReadCorridor(reader, data); break;
+                    default: reader.Skip(); break;
+                }
+            }
+            reader.Read();   // past </zones-and-corridors>
+            return data;
+        }
+
+        static void ReadTerminal(XmlReader reader, ZoneData data)
+        {
+            CorridorTerminal t = new CorridorTerminal {
+                Id = IntAttr(reader, "id"),
+                IsFinish = reader.GetAttribute("kind") == "finish",
+                Location = new PointF(FloatAttr(reader, "x"), FloatAttr(reader, "y")),
+                ControlPointId = IntAttr(reader, "control", 0),
+                Name = reader.GetAttribute("name") ?? ""
+            };
+            reader.Skip();
+            data.Terminals.Add(t);
+        }
+
+        static void ReadZone(XmlReader reader, ZoneData data)
+        {
+            bool known = ZoneKindInfo.TryParseFileText(reader.GetAttribute("kind"), out ZoneKind kind);
+            Zone z = new Zone {
+                Id = IntAttr(reader, "id"),
+                Kind = kind,
+                Name = reader.GetAttribute("name") ?? "",
+                TapeType = reader.GetAttribute("tape-type") ?? ""
+            };
+            string layout = reader.GetAttribute("parking-layout");
+            if (layout != null && ZoneKindInfo.TryParseParkingLayout(layout, out ParkingLayout parkingLayout))
+                z.ParkingLayout = parkingLayout;
+
+            List<PointF> points = new List<PointF>();
+            ReadChildren(reader, child => {
+                switch (child.Name) {
+                    case "location": points.Add(new PointF(FloatAttr(child, "x"), FloatAttr(child, "y"))); child.Skip(); break;
+                    case "comment": z.Comment = child.ReadElementContentAsString(); break;
+                    default: child.Skip(); break;
+                }
+            });
+            z.Points = points.ToArray();
+
+            if (known)
+                data.Zones.Add(z);
+        }
+
+        static void ReadCorridor(XmlReader reader, ZoneData data)
+        {
+            bool known = DifficultyLevelInfo.TryParseFileText(reader.GetAttribute("level"), out DifficultyLevel level);
+            Corridor c = new Corridor {
+                Id = IntAttr(reader, "id"),
+                Level = level,
+                Name = reader.GetAttribute("name") ?? "",
+                Hidden = reader.GetAttribute("hidden") == "true"
+            };
+
+            List<PointF> points = new List<PointF>();
+            ReadChildren(reader, child => {
+                switch (child.Name) {
+                    case "location": points.Add(new PointF(FloatAttr(child, "x"), FloatAttr(child, "y"))); break;
+                    case "start": c.StartIds.Add(IntAttr(child, "terminal")); break;
+                    case "finish": c.FinishIds.Add(IntAttr(child, "terminal")); break;
+                }
+                child.Skip();
+            });
+            c.Points = points.ToArray();
+
+            if (known)
+                data.Corridors.Add(c);
+        }
+
+        // Calls handleChild for each child element. handleChild must consume the whole child element.
+        static void ReadChildren(XmlReader reader, Action<XmlReader> handleChild)
+        {
+            if (reader.IsEmptyElement) {
+                reader.Read();
+                return;
+            }
+            reader.Read();
+            while (reader.NodeType != XmlNodeType.EndElement && !reader.EOF) {
+                if (reader.NodeType == XmlNodeType.Element)
+                    handleChild(reader);
+                else
+                    reader.Read();
+            }
+            reader.Read();
+        }
+
+        static int IntAttr(XmlReader reader, string name, int? defaultValue = null)
+        {
+            string s = reader.GetAttribute(name);
+            if (s == null) {
+                if (defaultValue.HasValue)
+                    return defaultValue.Value;
+                throw new XmlException($"Missing attribute '{name}' on <{reader.Name}>");
+            }
+            return XmlConvert.ToInt32(s);
+        }
+
+        static float FloatAttr(XmlReader reader, string name)
+        {
+            string s = reader.GetAttribute(name) ?? throw new XmlException($"Missing attribute '{name}' on <{reader.Name}>");
+            return XmlConvert.ToSingle(s);
+        }
+    }
+}
