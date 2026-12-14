@@ -3420,6 +3420,7 @@ namespace PurplePen
         ObjectStore<Event> eventStore;
         ObjectStore<Leg> legStore;
         ObjectStore<Special> specialStore;
+        PurplePen.Zones.ZoneStore zoneStore;    // Zones and corridors (PurplePenZones fork).
 
         string pathName; // Path the event was last loaded to or saved from.
 
@@ -3436,6 +3437,7 @@ namespace PurplePen
             eventStore = new ObjectStore<Event>(undomgr);
             specialStore = new ObjectStore<Special>(undomgr);
             legStore = new ObjectStore<Leg>(undomgr);
+            zoneStore = new PurplePen.Zones.ZoneStore(undomgr);
 
             random = (long) (rand.NextDouble() * long.MaxValue / 2);
         }
@@ -3447,8 +3449,14 @@ namespace PurplePen
             get
             {
                 return random + controlPointStore.ChangeNum + courseStore.ChangeNum +
-                    courseControlStore.ChangeNum + eventStore.ChangeNum + specialStore.ChangeNum + legStore.ChangeNum;
+                    courseControlStore.ChangeNum + eventStore.ChangeNum + specialStore.ChangeNum + legStore.ChangeNum +
+                    zoneStore.ChangeNum;
             }
+        }
+
+        // Zones and corridors of the event (PurplePenZones fork).
+        public PurplePen.Zones.ZoneStore Zones {
+            get { return zoneStore; }
         }
 
         public string PathName {
@@ -3837,6 +3845,7 @@ namespace PurplePen
                 courseControlStore.Save(xmloutput);
                 legStore.Save(xmloutput);
                 specialStore.Save(xmloutput);
+                zoneStore.Save(xmloutput);   // Must be last: the original PurplePen stops reading before it.
 
                 xmloutput.WriteEndElement();
             }
@@ -3862,6 +3871,7 @@ namespace PurplePen
                 courseControlStore.Load(xmlinput);
                 legStore.Load(xmlinput);
                 specialStore.Load(xmlinput);
+                zoneStore.Load(xmlinput.Reader);
 
                 // Fix backward compatibility issues.
                 FixCourseSortOrders();
