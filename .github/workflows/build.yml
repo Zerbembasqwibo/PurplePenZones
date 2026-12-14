@@ -27,8 +27,13 @@ jobs:
           dotnet-version: 10.0.x
       - name: Test zones and corridors
         run: dotnet test src/PurplePenZones.Tests/PurplePenZones.Tests.csproj --configuration Release
+      # The app build includes FontInstaller, which runs Inno Setup to build the Roboto font installer.
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      # No --framework: on Windows the app selects net10.0-windows by itself, and passing it
+      # would also be applied to FontInstaller, which targets .NET Framework 4.8.
       - name: Publish Avalonia app
-        run: dotnet publish src/AvPurplePen/AvPurplePen.csproj --configuration Release --framework net10.0-windows --runtime win-x64 --self-contained true --output publish/PurplePenZones-win-x64
+        run: dotnet publish src/AvPurplePen/AvPurplePen.csproj --configuration Release --runtime win-x64 --self-contained true --output publish/PurplePenZones-win-x64 -p:UseAppHost=true -p:DebugType=none
       - uses: actions/upload-artifact@v4
         with:
           name: PurplePenZones-win-x64
