@@ -21,7 +21,10 @@ jobs:
   windows-app:
     runs-on: windows-latest
     steps:
+      # Full history: PDFsharp uses GitVersion, which fails on a shallow clone.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
