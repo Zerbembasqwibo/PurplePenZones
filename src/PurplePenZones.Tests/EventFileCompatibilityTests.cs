@@ -36,7 +36,9 @@ namespace PurplePenZones.Tests
         [TestMethod]
         public void OriginalReaderIgnoresZonesAtEndOfFile()
         {
-            string original = FindTestFile("sampleevent2.ppen");
+            // An event with controls, courses and many special objects, which existing tests load.
+            // Its special objects are last in the file, so the zones come right after them.
+            string original = FindTestFile(Path.Combine("queryevent", "specials.ppen"));
             string text = File.ReadAllText(original);
             int end = text.LastIndexOf("</course-scribe-event>", StringComparison.Ordinal);
             Assert.IsTrue(end > 0);
@@ -61,6 +63,7 @@ namespace PurplePenZones.Tests
                 zoned.Validate();
 
                 Assert.IsTrue(plain.AllControlPointPairs.Any());
+                Assert.IsTrue(plain.AllSpecialPairs.Any());
                 Assert.AreEqual(plain.AllControlPointPairs.Count(), zoned.AllControlPointPairs.Count());
                 Assert.AreEqual(plain.AllCoursePairs.Count(), zoned.AllCoursePairs.Count());
                 Assert.AreEqual(plain.AllSpecialPairs.Count(), zoned.AllSpecialPairs.Count());
