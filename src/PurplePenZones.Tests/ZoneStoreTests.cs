@@ -168,5 +168,73 @@ namespace PurplePenZones.Tests
             }
             Assert.IsTrue(store.Data.IsEmpty);
         }
+        [TestMethod]
+        public void NewCorridorGetsTheStartsAndFinishesInsideIt()
+        {
+            Setup();
+            int inside = InCommand("Add start", () => store.AddTerminal(new CorridorTerminal { Location = P(5, 5) }));
+            int onEdge = InCommand("Add finish", () => store.AddTerminal(new CorridorTerminal { IsFinish = true, Location = P(10, 5) }));
+            int outside = InCommand("Add finish", () => store.AddTerminal(new CorridorTerminal { IsFinish = true, Location = P(50, 50) }));
+
+            int corridor = InCommand("Add corridor", () => store.AddCorridorWithTerminalsInside(new Corridor { Level = DifficultyLevel.Green, Points = Square(10) }));
+            CollectionAssert.AreEqual(new[] { inside }, store.GetCorridor(corridor).StartIds);
+            CollectionAssert.AreEqual(new[] { onEdge }, store.GetCorridor(corridor).FinishIds);
+
+            undomgr.Undo();
+            Assert.IsNull(store.GetCorridor(corridor));
+            Assert.AreEqual(3, store.AllTerminals.Count);
+        }
+
+        [TestMethod]
+        public void NewStartJoinsTheCorridorsAroundIt()
+        {
+            Setup();
+            int a = InCommand("Add corridor", () => store.AddCorridor(new Corridor { Level = DifficultyLevel.Yellow, Points = Square(10) }));
+            int b = InCommand("Add corridor", () => store.AddCorridor(new Corridor { Level = DifficultyLevel.Orange, Points = Square(20) }));
+            int start = InCommand("Add start", () => store.AddTerminalToCorridorsAround(new CorridorTerminal { Location = P(15, 15) }));
+
+            Assert.AreEqual(0, store.GetCorridor(a).StartIds.Count);
+            CollectionAssert.AreEqual(new[] { start }, store.GetCorridor(b).StartIds);
+            Assert.AreEqual(0, store.GetCorridor(b).FinishIds.Count);
+
+            undomgr.Undo();
+            Assert.AreEqual(0, store.GetCorridor(b).StartIds.Count);
+            Assert.IsNull(store.GetTerminal(start));
+        }
+
+        [TestMethod]
+        public void FindObjectAtPrefersSmallestArea()
+        {
+            Setup();
+            int corridor = InCommand("Add corridor", () => store.AddCorridor(new Corridor { Points = Square(100) }));
+            int zone = InCommand("Add zone", () => store.AddZone(new Zone { Kind = ZoneKind.Arena, Points = new[] { P(40, 40), P(60, 40), P(60, 60), P(40, 60) } }));
+            int start = InCommand("Add start", () => store.AddTerminal(new CorridorTerminal { Location = P(10, 10) }));
+            int parking = InCommand("Add parking", () => store.AddZone(new Zone { Kind = ZoneKind.Parking, ParkingLayout = ParkingLayout.LineParallel, Points = new[] { P(0, 80), P(100, 80) } }));
+
+            Assert.AreEqual(new ZoneObjectRef(ZoneObjectKind.Zone, zone), store.FindObjectAt(P(50, 50), 1));
+            Assert.AreEqual(new ZoneObjectRef(ZoneObjectKind.Corridor, corridor), store.FindObjectAt(P(20, 50), 1));
+            Assert.AreEqual(new ZoneObjectRef(ZoneObjectKind.Terminal, start), store.FindObjectAt(P(10.5f, 10), 1));
+            Assert.AreEqual(new ZoneObjectRef(ZoneObjectKind.Zone, parking), store.FindObjectAt(P(30, 80.5f), 1));
+            Assert.IsNull(store.FindObjectAt(P(150, 150), 1));
+        }
+
+        [TestMethod]
+        public void RemoveObjectIsUndoable()
+        {
+            Setup();
+            int start = InCommand("Add start", () => store.AddTerminal(new CorridorTerminal { Location = P(5, 5) }));
+            int corridor = InCommand("Add corridor", () => store.AddCorridorWithTerminalsInside(new Corridor { Points = Square(10) }));
+
+            InCommand("Remove", () => store.Remove(new ZoneObjectRef(ZoneObjectKind.Terminal, start)));
+            Assert.IsNull(store.GetTerminal(start));
+            Assert.AreEqual(0, store.GetCorridor(corridor).StartIds.Count);
+
+            InCommand("Remove", () => store.Remove(new ZoneObjectRef(ZoneObjectKind.Corridor, corridor)));
+            Assert.AreEqual(0, store.AllCorridors.Count);
+
+            undomgr.Undo();
+            undomgr.Undo();
+            CollectionAssert.AreEqual(new[] { start }, store.GetCorridor(corridor).StartIds);
+        }
     }
 }
