@@ -18,11 +18,35 @@ namespace PurplePen.ViewModels
         [ObservableProperty]
         private string name = "";
 
-        [ObservableProperty]
-        private int levelIndex;
+        /// <summary>The choices of the two drop-down lists; the same lists for every row.</summary>
+        public IReadOnlyList<string> LevelChoices { get; init; } = new List<string>();
+        public IReadOnlyList<string> CourseChoices { get; init; } = new List<string>();
 
-        [ObservableProperty]
+        // A drop-down list writes -1 ("nothing chosen") back when it loses its items, for example
+        // when the dialog closes. That must never overwrite the choice, so negative values are ignored.
+        private int levelIndex;
+        public int LevelIndex
+        {
+            get => levelIndex;
+            set {
+                if (value >= 0)
+                    SetProperty(ref levelIndex, value);
+                else
+                    OnPropertyChanged();
+            }
+        }
+
         private int courseIndex;
+        public int CourseIndex
+        {
+            get => courseIndex;
+            set {
+                if (value >= 0)
+                    SetProperty(ref courseIndex, value);
+                else
+                    OnPropertyChanged();
+            }
+        }
 
         /// <summary>Removes this row; set by the dialog's ViewModel.</summary>
         public IRelayCommand? RemoveCommand { get; set; }
@@ -55,6 +79,8 @@ namespace PurplePen.ViewModels
             ZoneClassRow row = new ZoneClassRow {
                 Id = id,
                 Name = name,
+                LevelChoices = LevelChoices,
+                CourseChoices = CourseChoices,
                 LevelIndex = System.Math.Max(0, DifficultyLevelInfo.AllLevels.ToList().IndexOf(level)),
                 CourseIndex = System.Math.Max(0, courseIds.IndexOf(courseId)),
             };
@@ -75,6 +101,16 @@ namespace PurplePen.ViewModels
             foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
                 if (!Rows.Any(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase)))
                     AddRow(0, name, level, 0);
+            }
+        }
+
+        /// <summary>Gives the classes whose names are in the Swedish template the template's color again.</summary>
+        [RelayCommand]
+        private void ResetTemplateLevels()
+        {
+            foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
+                foreach (ZoneClassRow row in Rows.Where(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase)))
+                    row.LevelIndex = DifficultyLevelInfo.AllLevels.ToList().IndexOf(level);
             }
         }
 

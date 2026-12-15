@@ -28,6 +28,15 @@ namespace PurplePenZones.Tests
             open.CourseIndex = 2;   // Bana 2
             vm.Rows.Single(r => r.Name == "H10").RemoveCommand!.Execute(null);
 
+            // When the dialog closes, the drop-down lists write -1 back. That must not change anything.
+            open.LevelIndex = -1;
+            open.CourseIndex = -1;
+            Assert.AreEqual(2, open.CourseIndex);
+
+            vm.Rows.Single(r => r.Name == "D12").LevelIndex = 0;
+            vm.ResetTemplateLevelsCommand.Execute(null);
+            Assert.AreEqual(2, vm.Rows.Single(r => r.Name == "D12").LevelIndex);   // Gul
+
             undomgr.BeginCommand(1, "Klasser");
             vm.ApplyTo(store);
             undomgr.EndCommand(1);
