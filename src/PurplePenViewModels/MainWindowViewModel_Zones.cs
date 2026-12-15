@@ -2,7 +2,10 @@
 // Commands of the "Zones and corridors" menu. The menu items pass the kind or level as text,
 // in the same form as in the event file (e.g. "game-refuge-taped-continuous", "orange").
 
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PurplePen.MapModel;
 using PurplePen.Zones;
 
 namespace PurplePen.ViewModels
@@ -52,6 +55,108 @@ namespace PurplePen.ViewModels
         {
             if (controller == null) { return; }
             ZoneCommands.BeginDelete(controller);
+        }
+
+        [RelayCommand]
+        private void EditZoneShapes()
+        {
+            if (controller == null) { return; }
+            ZoneCommands.BeginEditShapes(controller, ShowZoneProperties);
+        }
+
+        [RelayCommand]
+        private void EditZoneProperties()
+        {
+            if (controller == null) { return; }
+            ZoneCommands.BeginEditProperties(controller, ShowZoneProperties);
+        }
+
+        /// <summary>Shows the properties dialog for a zone, corridor, or start or finish, and applies the changes as one undo step.</summary>
+        private async Task ShowZoneProperties(ZoneObjectRef obj)
+        {
+            if (controller == null) { return; }
+
+            ZoneStore store = controller.GetEventDB().Zones;
+            ZonePropertiesDialogViewModel? vm = ZonePropertiesDialogViewModel.Create(store.Data, obj, controller.MapScale);
+            if (vm == null) { return; }
+            if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7105, "Ändra egenskaper för zon eller stråk");
+            try {
+                vm.ApplyTo(store, obj);
+            }
+            finally {
+                undoMgr.EndCommand(7105);
+            }
+        }
+
+        // ---- View settings: show or hide zones, corridors, routes and single levels. ----
+
+        [ObservableProperty] bool showZonesChecked = true;
+        [ObservableProperty] bool showCorridorsChecked = true;
+        [ObservableProperty] bool showShortestRoutesChecked = true;
+        [ObservableProperty] bool showGreenCorridorsChecked = true;
+        [ObservableProperty] bool showWhiteCorridorsChecked = true;
+        [ObservableProperty] bool showYellowCorridorsChecked = true;
+        [ObservableProperty] bool showOrangeCorridorsChecked = true;
+        [ObservableProperty] bool showRedCorridorsChecked = true;
+        [ObservableProperty] bool showVioletCorridorsChecked = true;
+        [ObservableProperty] bool showBlueCorridorsChecked = true;
+        [ObservableProperty] bool showBlackCorridorsChecked = true;
+
+        [RelayCommand]
+        private void ToggleShowZones()
+        {
+            ZoneViewSettings.ShowZones = !ZoneViewSettings.ShowZones;
+            ShowZonesChecked = ZoneViewSettings.ShowZones;
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleShowCorridors()
+        {
+            ZoneViewSettings.ShowCorridors = !ZoneViewSettings.ShowCorridors;
+            ShowCorridorsChecked = ZoneViewSettings.ShowCorridors;
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleShowShortestRoutes()
+        {
+            ZoneViewSettings.ShowShortestRoutes = !ZoneViewSettings.ShowShortestRoutes;
+            ShowShortestRoutesChecked = ZoneViewSettings.ShowShortestRoutes;
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleCorridorLevel(string? levelText)
+        {
+            if (levelText == null || !DifficultyLevelInfo.TryParseFileText(levelText, out DifficultyLevel level)) { return; }
+
+            bool visible = ZoneViewSettings.HiddenLevels.Contains(level);   // hidden now, so it becomes visible
+            if (visible)
+                ZoneViewSettings.HiddenLevels.Remove(level);
+            else
+                ZoneViewSettings.HiddenLevels.Add(level);
+
+            switch (level) {
+                case DifficultyLevel.Green: ShowGreenCorridorsChecked = visible; break;
+                case DifficultyLevel.White: ShowWhiteCorridorsChecked = visible; break;
+                case DifficultyLevel.Yellow: ShowYellowCorridorsChecked = visible; break;
+                case DifficultyLevel.Orange: ShowOrangeCorridorsChecked = visible; break;
+                case DifficultyLevel.Red: ShowRedCorridorsChecked = visible; break;
+                case DifficultyLevel.Violet: ShowVioletCorridorsChecked = visible; break;
+                case DifficultyLevel.Blue: ShowBlueCorridorsChecked = visible; break;
+                case DifficultyLevel.Black: ShowBlackCorridorsChecked = visible; break;
+            }
+            RedrawZones();
+        }
+
+        // The view settings aren't part of the event, so ask for the map to be laid out again.
+        private void RedrawZones()
+        {
+            controller?.ForceChangeUpdate(true);
         }
     }
 }
