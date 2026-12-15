@@ -365,6 +365,59 @@
                 </NativeMenu>
             </NativeMenuItem>
 
+            <!-- === Zones and Corridors Menu (PurplePenZones fork) === -->
+            <NativeMenuItem Header="Zoner och stråk">
+                <NativeMenu>
+                    <NativeMenuItem Header="Viltzon">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Omarkerad (syns inte på kartan)" Command="{Binding AddZoneCommand}" CommandParameter="game-refuge-unmarked"/>
+                            <NativeMenuItem Header="På kartan, inte snitslad" Command="{Binding AddZoneCommand}" CommandParameter="game-refuge-on-map"/>
+                            <NativeMenuItem Header="Snitslad hela vägen runt" Command="{Binding AddZoneCommand}" CommandParameter="game-refuge-taped-continuous"/>
+                            <NativeMenuItem Header="Glest snitslad" Command="{Binding AddZoneCommand}" CommandParameter="game-refuge-taped-intermittent"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
+                    <NativeMenuItem Header="Parkering">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Parkeringsyta" Command="{Binding AddZoneCommand}" CommandParameter="parking"/>
+                            <NativeMenuItem Header="Längsparkering längs väg" Command="{Binding AddParkingLineCommand}" CommandParameter="parallel"/>
+                            <NativeMenuItem Header="Tvärsparkering längs väg" Command="{Binding AddParkingLineCommand}" CommandParameter="perpendicular"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
+                    <NativeMenuItem Header="Arena" Command="{Binding AddZoneCommand}" CommandParameter="arena"/>
+                    <NativeMenuItem Header="Transport" Command="{Binding AddZoneCommand}" CommandParameter="transport"/>
+                    <NativeMenuItem Header="Speciell naturhänsyn" Command="{Binding AddZoneCommand}" CommandParameter="nature-consideration"/>
+                    <NativeMenuItem Header="Kontrollplacering">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Undvik kontroller här" Command="{Binding AddZoneCommand}" CommandParameter="avoid-controls"/>
+                            <NativeMenuItem Header="Lägg kontroller här" Command="{Binding AddZoneCommand}" CommandParameter="prefer-controls"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
+                    <NativeMenuItem Header="Mobiltäckning">
+                        <NativeMenu>
+                            <NativeMenuItem Header="God mobiltäckning" Command="{Binding AddZoneCommand}" CommandParameter="good-mobile-coverage"/>
+                            <NativeMenuItem Header="Dålig mobiltäckning" Command="{Binding AddZoneCommand}" CommandParameter="poor-mobile-coverage"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
+                    <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Stråk">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Grön" Command="{Binding AddCorridorCommand}" CommandParameter="green"/>
+                            <NativeMenuItem Header="Vit" Command="{Binding AddCorridorCommand}" CommandParameter="white"/>
+                            <NativeMenuItem Header="Gul" Command="{Binding AddCorridorCommand}" CommandParameter="yellow"/>
+                            <NativeMenuItem Header="Orange" Command="{Binding AddCorridorCommand}" CommandParameter="orange"/>
+                            <NativeMenuItem Header="Röd" Command="{Binding AddCorridorCommand}" CommandParameter="red"/>
+                            <NativeMenuItem Header="Violett" Command="{Binding AddCorridorCommand}" CommandParameter="violet"/>
+                            <NativeMenuItem Header="Blå" Command="{Binding AddCorridorCommand}" CommandParameter="blue"/>
+                            <NativeMenuItem Header="Svart" Command="{Binding AddCorridorCommand}" CommandParameter="black"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
+                    <NativeMenuItem Header="Start för stråk" Command="{Binding AddCorridorStartCommand}"/>
+                    <NativeMenuItem Header="Mål för stråk" Command="{Binding AddCorridorFinishCommand}"/>
+                    <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Ta bort zon, stråk, start eller mål…" Command="{Binding DeleteZoneObjectCommand}"/>
+                </NativeMenu>
+            </NativeMenuItem>
+
             <!-- === Event Menu === -->
             <NativeMenuItem Header="{resx:Localize MainFrame_eventMenu_Text}">
                 <NativeMenu>
