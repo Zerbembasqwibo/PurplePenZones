@@ -29,13 +29,14 @@ namespace PurplePen.Zones
         /// <summary>
         /// Adds the zones and corridors to a layout. Use a layer that the program doesn't select
         /// from, such as CourseLayer.AllControls. The lines have their own colors, so the color
-        /// of the layer doesn't matter.
+        /// of the layer doesn't matter. Without options, the current ZoneViewSettings are used.
         /// </summary>
         public static void AddToLayout(ZoneData data, CourseLayout layout, CourseAppearance appearance, CourseLayer layer, ZoneDrawingOptions options = null)
         {
             if (data == null || data.IsEmpty)
                 return;
 
+            options = options ?? ZoneViewSettings.CreateDrawingOptions();
             Dictionary<uint, SpecialColor> colors = new Dictionary<uint, SpecialColor>();
 
             foreach (ZoneDrawingLine line in ZoneDrawing.Create(data, options)) {

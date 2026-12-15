@@ -324,6 +324,67 @@ namespace PurplePen.Zones
             return areas.Select(x => (ZoneObjectRef?)x.r).FirstOrDefault();
         }
 
+        /// <summary>
+        /// The corners of an object: a zone's or corridor's points, or the one point of a start or
+        /// finish. A copy, or null if the object doesn't exist.
+        /// </summary>
+        public PointF[] GetPoints(ZoneObjectRef obj)
+        {
+            switch (obj.Kind) {
+                case ZoneObjectKind.Zone:
+                    return Zones.FirstOrDefault(z => z.Id == obj.Id)?.Points.ToArray();
+                case ZoneObjectKind.Corridor:
+                    return Corridors.FirstOrDefault(c => c.Id == obj.Id)?.Points.ToArray();
+                case ZoneObjectKind.Terminal:
+                    CorridorTerminal t = FindTerminal(obj.Id);
+                    return t == null ? null : new[] { t.Location };
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The corner of an object nearest to a point, within tolerance (map mm); -1 if none.</summary>
+        public int FindCorner(ZoneObjectRef obj, PointF point, float tolerance)
+        {
+            PointF[] points = GetPoints(obj);
+            if (points == null)
+                return -1;
+            int best = -1;
+            double bestDistance = tolerance;
+            for (int i = 0; i < points.Length; ++i) {
+                double d = ZoneGeometry.Distance(points[i], point);
+                if (d <= bestDistance) {
+                    best = i;
+                    bestDistance = d;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Moves one corner of an object (for a start or finish: the point itself). Returns false if there is no such corner.</summary>
+        public bool MoveCorner(ZoneObjectRef obj, int index, PointF newLocation)
+        {
+            switch (obj.Kind) {
+                case ZoneObjectKind.Zone:
+                    Zone z = Zones.FirstOrDefault(x => x.Id == obj.Id);
+                    if (z == null || index < 0 || index >= z.Points.Length) return false;
+                    z.Points[index] = newLocation;
+                    return true;
+                case ZoneObjectKind.Corridor:
+                    Corridor c = Corridors.FirstOrDefault(x => x.Id == obj.Id);
+                    if (c == null || index < 0 || index >= c.Points.Length) return false;
+                    c.Points[index] = newLocation;
+                    return true;
+                case ZoneObjectKind.Terminal:
+                    CorridorTerminal t = FindTerminal(obj.Id);
+                    if (t == null || index != 0) return false;
+                    t.Location = newLocation;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Removes a zone, corridor, or start or finish. Returns false if it isn't there.</summary>
         public bool Remove(ZoneObjectRef obj)
         {

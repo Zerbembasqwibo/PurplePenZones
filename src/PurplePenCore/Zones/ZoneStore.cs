@@ -174,6 +174,15 @@ namespace PurplePen.Zones
             SetData(newData);
         }
 
+        /// <summary>Moves one corner of an object, or a start or finish (one undo step).</summary>
+        public void MoveCorner(ZoneObjectRef obj, int index, System.Drawing.PointF newLocation)
+        {
+            ZoneData newData = data.Clone();
+            if (!newData.MoveCorner(obj, index, newLocation))
+                throw new ArgumentException($"No corner {index} of {obj}");
+            SetData(newData);
+        }
+
         /// <summary>Replaces all zone data at once (one undo step).</summary>
         public void ReplaceAll(ZoneData newData)
         {
