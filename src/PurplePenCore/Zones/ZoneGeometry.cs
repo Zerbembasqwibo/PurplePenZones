@@ -158,6 +158,41 @@ namespace PurplePen.Zones
             return new PointF((float)(x * cos - y * sin), (float)(x * sin + y * cos));
         }
 
+        /// <summary>
+        /// True if the straight line from a to b passes through the inside of a polygon.
+        /// Touching its edge or running along it doesn't count.
+        /// </summary>
+        public static bool SegmentEntersPolygon(PointF a, PointF b, IReadOnlyList<PointF> polygon)
+        {
+            int n = polygon.Count;
+            if (n < 3)
+                return false;
+            for (int i = 0; i < n; ++i) {
+                if (SegmentsProperlyIntersect(a, b, polygon[i], polygon[(i + 1) % n]))
+                    return true;
+            }
+            // No crossing: the line is either all inside, all outside, or touches corners.
+            // Split it at corners it touches and test the middle of each piece.
+            List<double> cuts = new List<double> { 0, 1 };
+            double dx = (double)b.X - a.X, dy = (double)b.Y - a.Y, len2 = dx * dx + dy * dy;
+            if (len2 == 0)
+                return Locate(a, polygon) == PointLocation.Inside;
+            foreach (PointF v in polygon) {
+                if (IsOnSegment(v, a, b)) {
+                    double t = (((double)v.X - a.X) * dx + ((double)v.Y - a.Y) * dy) / len2;
+                    if (t > 0 && t < 1)
+                        cuts.Add(t);
+                }
+            }
+            cuts.Sort();
+            for (int i = 1; i < cuts.Count; ++i) {
+                double t = (cuts[i - 1] + cuts[i]) / 2;
+                if (Locate(new PointF((float)(a.X + t * dx), (float)(a.Y + t * dy)), polygon) == PointLocation.Inside)
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>The point a fraction (0 to 1) of the way along a polyline.</summary>
         public static PointF PointAlongPolyline(IReadOnlyList<PointF> points, double fraction)
         {

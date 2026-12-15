@@ -210,6 +210,20 @@ namespace PurplePen.Zones
         }
     }
 
+    /// <summary>
+    /// A competition class with its difficulty level, and the course it runs. The level belongs
+    /// to the class, not to its name, so open classes can be renamed freely.
+    /// </summary>
+    public class ZoneClass
+    {
+        public int Id;
+        public string Name = "";
+        public DifficultyLevel Level = DifficultyLevel.White;
+        public int CourseId;          // Id of the PurplePen course; 0 when no course is chosen yet
+
+        public ZoneClass Clone() => (ZoneClass)MemberwiseClone();
+    }
+
     public enum ZoneObjectKind { Zone, Corridor, Terminal }
 
     /// <summary>Refers to one zone, corridor, or start or finish.</summary>
@@ -236,8 +250,15 @@ namespace PurplePen.Zones
         public List<Zone> Zones = new List<Zone>();
         public List<Corridor> Corridors = new List<Corridor>();
         public List<CorridorTerminal> Terminals = new List<CorridorTerminal>();
+        public List<ZoneClass> Classes = new List<ZoneClass>();
 
-        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0;
+        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0;
+
+        /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
+        public List<DifficultyLevel> LevelsOfCourse(int courseId)
+        {
+            return Classes.Where(c => c.CourseId == courseId && courseId != 0).Select(c => c.Level).Distinct().OrderBy(l => l).ToList();
+        }
 
         public int NextId()
         {
@@ -245,6 +266,7 @@ namespace PurplePen.Zones
             foreach (Zone z in Zones) max = Math.Max(max, z.Id);
             foreach (Corridor c in Corridors) max = Math.Max(max, c.Id);
             foreach (CorridorTerminal t in Terminals) max = Math.Max(max, t.Id);
+            foreach (ZoneClass c in Classes) max = Math.Max(max, c.Id);
             return max + 1;
         }
 
@@ -420,6 +442,7 @@ namespace PurplePen.Zones
             d.Zones = Zones.Select(z => z.Clone()).ToList();
             d.Corridors = Corridors.Select(c => c.Clone()).ToList();
             d.Terminals = Terminals.Select(t => t.Clone()).ToList();
+            d.Classes = Classes.Select(c => c.Clone()).ToList();
             return d;
         }
     }

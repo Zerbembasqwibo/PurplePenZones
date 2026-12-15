@@ -445,6 +445,9 @@
                         </NativeMenu>
                     </NativeMenuItem>
                     <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Klasser och färger…" Command="{Binding EditZoneClassesCommand}"/>
+                    <NativeMenuItem Header="Kontrollera banor mot stråk…" Command="{Binding CheckCoursesAgainstCorridorsCommand}"/>
+                    <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Skapa planeringskarta (PDF)…" Command="{Binding CreatePlanningMapPdfCommand}"/>
                 </NativeMenu>
             </NativeMenuItem>

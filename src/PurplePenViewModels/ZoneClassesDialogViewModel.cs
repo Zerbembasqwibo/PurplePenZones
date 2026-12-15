@@ -1,0 +1,110 @@
+// Zones and corridors for PurplePen (PurplePenZones fork).
+// ViewModel for the dialog with competition classes: name, difficulty level and course.
+// The level belongs to the class, so classes can be renamed freely and the course follows.
+
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PurplePen.Zones;
+
+namespace PurplePen.ViewModels
+{
+    public partial class ZoneClassRow : ObservableObject
+    {
+        public int Id { get; init; }
+
+        [ObservableProperty]
+        private string name = "";
+
+        [ObservableProperty]
+        private int levelIndex;
+
+        [ObservableProperty]
+        private int courseIndex;
+
+        /// <summary>Removes this row; set by the dialog's ViewModel.</summary>
+        public IRelayCommand? RemoveCommand { get; set; }
+    }
+
+    public partial class ZoneClassesDialogViewModel : ViewModelBase
+    {
+        public List<string> LevelChoices { get; } = DifficultyLevelInfo.AllLevels.Select(ZoneInfo.LevelName).ToList();
+
+        /// <summary>Course names; the first choice is "no course".</summary>
+        public List<string> CourseChoices { get; } = new List<string> { "(ingen bana)" };
+        private readonly List<int> courseIds = new List<int> { 0 };
+
+        public ObservableCollection<ZoneClassRow> Rows { get; } = new ObservableCollection<ZoneClassRow>();
+
+        public static ZoneClassesDialogViewModel Create(ZoneData data, IEnumerable<(int id, string name)> courses)
+        {
+            ZoneClassesDialogViewModel vm = new ZoneClassesDialogViewModel();
+            foreach ((int id, string name) in courses) {
+                vm.courseIds.Add(id);
+                vm.CourseChoices.Add(name);
+            }
+            foreach (ZoneClass c in data.Classes)
+                vm.AddRow(c.Id, c.Name, c.Level, c.CourseId);
+            return vm;
+        }
+
+        private void AddRow(int id, string name, DifficultyLevel level, int courseId)
+        {
+            ZoneClassRow row = new ZoneClassRow {
+                Id = id,
+                Name = name,
+                LevelIndex = System.Math.Max(0, DifficultyLevelInfo.AllLevels.ToList().IndexOf(level)),
+                CourseIndex = System.Math.Max(0, courseIds.IndexOf(courseId)),
+            };
+            row.RemoveCommand = new RelayCommand(() => Rows.Remove(row));
+            Rows.Add(row);
+        }
+
+        [RelayCommand]
+        private void AddClass()
+        {
+            AddRow(0, "Ny klass", DifficultyLevel.White, 0);
+        }
+
+        /// <summary>Adds the classes of the Swedish template whose names aren't used yet.</summary>
+        [RelayCommand]
+        private void AddSwedishTemplate()
+        {
+            foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
+                if (!Rows.Any(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase)))
+                    AddRow(0, name, level, 0);
+            }
+        }
+
+        /// <summary>Writes the classes back as one replacement of the zone data. Call inside an undoable command.</summary>
+        public void ApplyTo(ZoneStore store)
+        {
+            ZoneData data = store.Data.Clone();
+            data.Classes.Clear();
+            int nextId = data.NextId();
+            foreach (ZoneClassRow row in Rows) {
+                if (string.IsNullOrWhiteSpace(row.Name))
+                    continue;
+                int id = row.Id;
+                if (id == 0 || data.Classes.Any(c => c.Id == id))
+                    id = nextId++;
+                data.Classes.Add(new ZoneClass {
+                    Id = id,
+                    Name = row.Name.Trim(),
+                    Level = DifficultyLevelInfo.AllLevels[System.Math.Clamp(row.LevelIndex, 0, DifficultyLevelInfo.AllLevels.Count - 1)],
+                    CourseId = courseIds[System.Math.Clamp(row.CourseIndex, 0, courseIds.Count - 1)],
+                });
+            }
+            store.ReplaceAll(data);
+        }
+    }
+
+    /// <summary>A read-only text report, such as the check of courses against corridors.</summary>
+    public class ZoneReportDialogViewModel : ViewModelBase
+    {
+        public string Title { get; init; } = "";
+        public string Text { get; init; } = "";
+    }
+}

@@ -80,6 +80,16 @@ namespace PurplePen.Zones
                 writer.WriteEndElement();
             }
 
+            foreach (ZoneClass c in data.Classes) {
+                writer.WriteStartElement("class");
+                writer.WriteAttributeString("id", XmlConvert.ToString(c.Id));
+                writer.WriteAttributeString("name", c.Name ?? "");
+                writer.WriteAttributeString("level", DifficultyLevelInfo.ToFileText(c.Level));
+                if (c.CourseId != 0)
+                    writer.WriteAttributeString("course", XmlConvert.ToString(c.CourseId));
+                writer.WriteEndElement();
+            }
+
             writer.WriteEndElement();
         }
 
@@ -119,6 +129,7 @@ namespace PurplePen.Zones
                     case "terminal": ReadTerminal(reader, data); break;
                     case "zone": ReadZone(reader, data); break;
                     case "corridor": ReadCorridor(reader, data); break;
+                    case "class": ReadClass(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -189,6 +200,20 @@ namespace PurplePen.Zones
 
             if (known)
                 data.Corridors.Add(c);
+        }
+
+        static void ReadClass(XmlReader reader, ZoneData data)
+        {
+            bool known = DifficultyLevelInfo.TryParseFileText(reader.GetAttribute("level"), out DifficultyLevel level);
+            ZoneClass c = new ZoneClass {
+                Id = IntAttr(reader, "id"),
+                Name = reader.GetAttribute("name") ?? "",
+                Level = level,
+                CourseId = IntAttr(reader, "course", 0)
+            };
+            reader.Skip();
+            if (known)
+                data.Classes.Add(c);
         }
 
         // Calls handleChild for each child element. handleChild must consume the whole child element.

@@ -196,30 +196,70 @@ namespace PurplePen.ViewModels
                 Settings = settings,
             };
 
-            while (await Services.DialogService.ShowDialogAsync(vm)) {
-                CoursePdfSettings chosen = vm.Settings;
-                if (string.IsNullOrWhiteSpace(chosen.filePrefix))
-                    chosen.filePrefix = ZonePlanningMap.FilePrefix;   // never replace the course PDFs
+            // On while the dialog is open, so that its Preview shows the planning map too.
+            ZonePlanningMap.Active = true;
+            try {
+                while (await Services.DialogService.ShowDialogAsync(vm)) {
+                    CoursePdfSettings chosen = vm.Settings;
+                    if (string.IsNullOrWhiteSpace(chosen.filePrefix))
+                        chosen.filePrefix = ZonePlanningMap.FilePrefix;   // never replace the course PDFs
 
-                List<string> overwritingFiles = controller.OverwritingPdfFiles(chosen);
-                if (overwritingFiles.Count > 0) {
-                    OverwritingFilesDialogViewModel overwriteVm = new OverwritingFilesDialogViewModel {
-                        Filenames = overwritingFiles,
-                    };
-                    if (!await Services.DialogService.ShowDialogAsync(overwriteVm))
-                        continue;
-                }
+                    List<string> overwritingFiles = controller.OverwritingPdfFiles(chosen);
+                    if (overwritingFiles.Count > 0) {
+                        OverwritingFilesDialogViewModel overwriteVm = new OverwritingFilesDialogViewModel {
+                            Filenames = overwritingFiles,
+                        };
+                        if (!await Services.DialogService.ShowDialogAsync(overwriteVm))
+                            continue;
+                    }
 
-                planningPdfSettings = chosen;
-                ZonePlanningMap.Active = true;
-                try {
+                    planningPdfSettings = chosen;
                     controller.CreateCoursePdfs(chosen);
+                    break;
                 }
-                finally {
-                    ZonePlanningMap.Active = false;
-                }
-                break;
             }
+            finally {
+                ZonePlanningMap.Active = false;
+            }
+        }
+
+        /// <summary>Competition classes with their difficulty level and course.</summary>
+        [RelayCommand]
+        private async Task EditZoneClasses()
+        {
+            if (controller == null) { return; }
+
+            EventDB eventDB = controller.GetEventDB();
+            List<(int, string)> courses = new List<(int, string)>();
+            foreach (Id<Course> courseId in QueryEvent.SortedCourseIds(eventDB, true))
+                courses.Add((courseId.id, eventDB.GetCourse(courseId).name));
+
+            ZoneClassesDialogViewModel vm = ZoneClassesDialogViewModel.Create(eventDB.Zones.Data, courses);
+            if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7106, "Ändra klasser och färger");
+            try {
+                vm.ApplyTo(eventDB.Zones);
+            }
+            finally {
+                undoMgr.EndCommand(7106);
+            }
+            controller.ForceChangeUpdate(true);
+        }
+
+        /// <summary>Checks every course against the corridor of its color and against the zones.</summary>
+        [RelayCommand]
+        private async Task CheckCoursesAgainstCorridors()
+        {
+            if (controller == null) { return; }
+
+            EventDB eventDB = controller.GetEventDB();
+            string text = ZoneValidation.Report(eventDB.Zones.Data, ZoneCourseReader.ReadAll(eventDB));
+            await Services.DialogService.ShowDialogAsync(new ZoneReportDialogViewModel {
+                Title = "Kontroll av banor mot stråk",
+                Text = text,
+            });
         }
     }
 }

@@ -1,0 +1,40 @@
+<!--
+    ZoneReportDialog.axaml (PurplePenZones fork)
+    Shows a read-only text report, such as the check of courses against corridors.
+    The text can be selected and copied. Data comes from ZoneReportDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="560" d:DesignHeight="480"
+        x:Class="AvPurplePen.Views.ZoneReportDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneReportDialogViewModel"
+        Title="Purple Pen"
+        Icon="/Assets/transparent.ico"
+        Width="560"
+        Height="480"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <DockPanel Margin="12">
+        <Button DockPanel.Dock="Bottom"
+                HorizontalAlignment="Right"
+                Margin="0,12,0,0"
+                MinWidth="85"
+                HorizontalContentAlignment="Center"
+                Content="Stäng"
+                IsDefault="True"
+                IsCancel="True"
+                Click="CloseButton_Click"/>
+        <ScrollViewer>
+            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
