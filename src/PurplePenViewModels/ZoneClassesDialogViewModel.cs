@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PurplePen.Zones;
@@ -94,24 +95,84 @@ namespace PurplePen.ViewModels
             AddRow(0, "Ny klass", DifficultyLevel.White, 0);
         }
 
-        /// <summary>Adds the classes of the Swedish template whose names aren't used yet.</summary>
-        [RelayCommand]
-        private void AddSwedishTemplate()
+        /// <summary>Template classes whose names aren't used yet.</summary>
+        private List<(string name, DifficultyLevel level)> MissingTemplateClasses()
         {
+            return ZoneClassTemplate.Swedish()
+                .Where(t => !Rows.Any(r => string.Equals(r.Name.Trim(), t.name, System.StringComparison.CurrentCultureIgnoreCase)))
+                .ToList();
+        }
+
+        /// <summary>Rows named as in the template whose color differs from the template's.</summary>
+        private List<(ZoneClassRow row, int levelIndex)> RowsWithOtherLevelThanTemplate()
+        {
+            List<DifficultyLevel> levels = DifficultyLevelInfo.AllLevels.ToList();
+            List<(ZoneClassRow, int)> result = new List<(ZoneClassRow, int)>();
             foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
-                if (!Rows.Any(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase)))
-                    AddRow(0, name, level, 0);
+                foreach (ZoneClassRow row in Rows.Where(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase))) {
+                    if (row.LevelIndex != levels.IndexOf(level))
+                        result.Add((row, levels.IndexOf(level)));
+                }
             }
+            return result;
+        }
+
+        /// <summary>Adds the classes of the Swedish template whose names aren't used yet.</summary>
+        public void AddSwedishTemplate()
+        {
+            foreach ((string name, DifficultyLevel level) in MissingTemplateClasses())
+                AddRow(0, name, level, 0);
         }
 
         /// <summary>Gives the classes whose names are in the Swedish template the template's color again.</summary>
-        [RelayCommand]
-        private void ResetTemplateLevels()
+        public void ResetTemplateLevels()
         {
-            foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
-                foreach (ZoneClassRow row in Rows.Where(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase)))
-                    row.LevelIndex = DifficultyLevelInfo.AllLevels.ToList().IndexOf(level);
+            foreach ((ZoneClassRow row, int levelIndex) in RowsWithOtherLevelThanTemplate())
+                row.LevelIndex = levelIndex;
+        }
+
+        [RelayCommand]
+        private async Task ConfirmAddSwedishTemplate()
+        {
+            int count = MissingTemplateClasses().Count;
+            if (count == 0) {
+                await Message("Alla klasser i den svenska klassmallen finns redan i listan.", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+                return;
             }
+            string message = $"{count} klasser från den svenska klassmallen läggs till i listan. " +
+                             "Klasser som redan finns ändras inte.\n\nVill du fortsätta?";
+            if (await Message(message, MessageBoxButtons.YesNo, MessageBoxIcon.Warning))
+                AddSwedishTemplate();
+        }
+
+        [RelayCommand]
+        private async Task ConfirmResetTemplateLevels()
+        {
+            List<(ZoneClassRow row, int levelIndex)> changes = RowsWithOtherLevelThanTemplate();
+            if (changes.Count == 0) {
+                await Message("Alla klasser med namn från mallen har redan mallens färg.", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+                return;
+            }
+            string list = string.Join("\n", changes.Take(12).Select(c =>
+                $"  {c.row.Name.Trim()}: {LevelChoices[c.row.LevelIndex]} \u2192 {LevelChoices[c.levelIndex]}"));
+            if (changes.Count > 12)
+                list += $"\n  … och {changes.Count - 12} till";
+            string message = $"Färgen ändras för {changes.Count} klasser:\n{list}\n\nEgna färgval för dessa klasser försvinner. Vill du fortsätta?";
+            if (await Message(message, MessageBoxButtons.YesNo, MessageBoxIcon.Warning))
+                ResetTemplateLevels();
+        }
+
+        /// <summary>Shows a message box; true if Yes (or OK) was chosen.</summary>
+        private static async Task<bool> Message(string message, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            MessageBoxDialogViewModel vm = new MessageBoxDialogViewModel {
+                Message = message,
+                Buttons = buttons,
+                DefaultButton = buttons == MessageBoxButtons.YesNo ? MessageBoxButton.No : MessageBoxButton.Ok,
+                Icon = icon,
+            };
+            await Services.DialogService.ShowDialogAsync(vm);
+            return vm.ChosenButton == MessageBoxButton.Yes || vm.ChosenButton == MessageBoxButton.Ok;
         }
 
         /// <summary>Writes the classes back as one replacement of the zone data. Call inside an undoable command.</summary>

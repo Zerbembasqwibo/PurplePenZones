@@ -17,10 +17,10 @@ namespace PurplePenZones.Tests
             ZoneClassesDialogViewModel vm = ZoneClassesDialogViewModel.Create(store.Data, new[] { (12, "Bana 1"), (13, "Bana 2") });
             Assert.AreEqual(3, vm.CourseChoices.Count);
 
-            vm.AddSwedishTemplateCommand.Execute(null);
+            vm.AddSwedishTemplate();
             int count = vm.Rows.Count;
             Assert.AreEqual(ZoneClassTemplate.Swedish().Count, count);
-            vm.AddSwedishTemplateCommand.Execute(null);
+            vm.AddSwedishTemplate();
             Assert.AreEqual(count, vm.Rows.Count);   // nothing twice
 
             ZoneClassRow open = vm.Rows.Single(r => r.Name == "Öppen medelsvår");
@@ -34,8 +34,11 @@ namespace PurplePenZones.Tests
             Assert.AreEqual(2, open.CourseIndex);
 
             vm.Rows.Single(r => r.Name == "D12").LevelIndex = 0;
-            vm.ResetTemplateLevelsCommand.Execute(null);
+            vm.ResetTemplateLevels();
             Assert.AreEqual(2, vm.Rows.Single(r => r.Name == "D12").LevelIndex);   // Gul
+
+            // The classes are shown on the control descriptions of their course.
+            Assert.AreEqual(null, store.Data.ClassNamesOfCourse(12));
 
             undomgr.BeginCommand(1, "Klasser");
             vm.ApplyTo(store);
@@ -46,6 +49,7 @@ namespace PurplePenZones.Tests
             Assert.AreEqual(DifficultyLevel.Orange, saved.Level);
             Assert.AreEqual(13, saved.CourseId);
             CollectionAssert.AreEqual(new[] { DifficultyLevel.Orange }, store.Data.LevelsOfCourse(13));
+            Assert.AreEqual("Öppen 5", store.Data.ClassNamesOfCourse(13));
             Assert.AreEqual(store.Data.Classes.Count, store.Data.Classes.Select(c => c.Id).Distinct().Count());
 
             undomgr.Undo();

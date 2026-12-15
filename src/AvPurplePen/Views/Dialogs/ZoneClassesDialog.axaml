@@ -31,8 +31,8 @@
 
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
             <Button Content="Lägg till klass" Command="{Binding AddClassCommand}"/>
-            <Button Content="Fyll i svensk klassmall" Command="{Binding AddSwedishTemplateCommand}"/>
-            <Button Content="Återställ mallens färger" Command="{Binding ResetTemplateLevelsCommand}"/>
+            <Button Content="Fyll i svensk klassmall" Command="{Binding ConfirmAddSwedishTemplateCommand}"/>
+            <Button Content="Återställ mallens färger" Command="{Binding ConfirmResetTemplateLevelsCommand}"/>
         </StackPanel>
 
         <!-- OK / Cancel buttons (lower right) -->
@@ -63,15 +63,17 @@
             <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ZoneClassRow">
-                        <Grid ColumnDefinitions="*,8,120,8,170,8,80" Margin="0,0,0,4">
-                            <TextBox Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"/>
-                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch"
+                        <Grid ColumnDefinitions="*,8,120,8,170,8,80" Height="32" Margin="0,0,0,6">
+                            <TextBox Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
+                                     Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0"/>
+                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center"
                                       ItemsSource="{Binding LevelChoices}"
                                       SelectedIndex="{Binding LevelIndex, Mode=TwoWay}"/>
-                            <ComboBox Grid.Column="4" HorizontalAlignment="Stretch"
+                            <ComboBox Grid.Column="4" HorizontalAlignment="Stretch" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center"
                                       ItemsSource="{Binding CourseChoices}"
                                       SelectedIndex="{Binding CourseIndex, Mode=TwoWay}"/>
-                            <Button Grid.Column="6" Content="Ta bort" Command="{Binding RemoveCommand}"/>
+                            <Button Grid.Column="6" Content="Ta bort" Command="{Binding RemoveCommand}"
+                                    Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,0"/>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

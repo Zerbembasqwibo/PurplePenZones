@@ -167,6 +167,9 @@ namespace PurplePen
 
             if (id.IsNotNone) {
                 Course course = eventDB.GetCourse(id);
+                // PurplePenZones: with no secondary title of its own, show the classes linked to the course.
+                if (string.IsNullOrEmpty(course.secondaryTitle))
+                    return eventDB.Zones.Data.ClassNamesOfCourse(id.id) ?? course.secondaryTitle;
                 return course.secondaryTitle;
             }
             else

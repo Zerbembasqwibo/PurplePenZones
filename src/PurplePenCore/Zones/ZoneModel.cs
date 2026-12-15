@@ -260,6 +260,17 @@ namespace PurplePen.Zones
             return Classes.Where(c => c.CourseId == courseId && courseId != 0).Select(c => c.Level).Distinct().OrderBy(l => l).ToList();
         }
 
+        /// <summary>
+        /// Names of the classes that run a course, joined with ", " in the order of the class list,
+        /// or null if no class is linked to it. Used as the second title line of the control descriptions.
+        /// </summary>
+        public string ClassNamesOfCourse(int courseId)
+        {
+            List<string> names = Classes.Where(c => c.CourseId == courseId && courseId != 0 && !string.IsNullOrWhiteSpace(c.Name))
+                                        .Select(c => c.Name.Trim()).Distinct().ToList();
+            return names.Count == 0 ? null : string.Join(", ", names);
+        }
+
         public int NextId()
         {
             int max = 0;
