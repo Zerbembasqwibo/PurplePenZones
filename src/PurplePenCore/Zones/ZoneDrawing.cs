@@ -27,6 +27,17 @@ namespace PurplePen.Zones
         public override string ToString() => $"{Points.Length} points, color {Color:X8}, width {Width}, dashed {Dashed}";
     }
 
+    /// <summary>A text to draw, centered on a point. Sizes are in map millimeters.</summary>
+    public class ZoneDrawingLabel
+    {
+        public string Text;
+        public PointF Center;
+        public float DigitHeight;
+        public uint Color;          // ARGB
+
+        public override string ToString() => $"\"{Text}\" at {Center}";
+    }
+
     public class ZoneDrawingOptions
     {
         public bool ShowZones = true;
@@ -105,6 +116,33 @@ namespace PurplePen.Zones
             }
 
             return lines;
+        }
+
+        const float LabelDigitHeight = 2.0F;
+
+        /// <summary>
+        /// Texts to show on the map: the estimated number of cars at each parking zone, so it
+        /// can be read without clicking. No labels without a map scale.
+        /// </summary>
+        public static List<ZoneDrawingLabel> CreateLabels(ZoneData data, double mapScale, ParkingSettings parking, ZoneDrawingOptions options = null)
+        {
+            options = options ?? new ZoneDrawingOptions();
+            List<ZoneDrawingLabel> labels = new List<ZoneDrawingLabel>();
+            if (!options.ShowZones || mapScale <= 0)
+                return labels;
+
+            foreach (Zone zone in data.Zones) {
+                if (zone.Kind != ZoneKind.Parking || zone.Points.Length < (zone.IsLine ? 2 : 3))
+                    continue;
+                int cars = ParkingEstimate.EstimateCars(zone, mapScale, parking);
+                labels.Add(new ZoneDrawingLabel {
+                    Text = "\u2248 " + cars.ToString(System.Globalization.CultureInfo.InvariantCulture) + (cars == 1 ? " bil" : " bilar"),
+                    Center = zone.IsLine ? ZoneGeometry.PointAlongPolyline(zone.Points, 0.5) : ZoneGeometry.LabelPoint(zone.Points),
+                    DigitHeight = LabelDigitHeight,
+                    Color = ZoneColor(ZoneKind.Parking)
+                });
+            }
+            return labels;
         }
 
         static void AddZone(List<ZoneDrawingLine> lines, Zone zone)

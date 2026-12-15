@@ -321,6 +321,9 @@ namespace PurplePen
             formatterOptions.showDescriptions = coursePdfSettings.RenderControlDescriptions;
             CourseFormatter.FormatCourseToLayout(symbolDB, courseView, appearance, layout, CourseLayer.MainCourse, formatterOptions);
 
+            // Planning map (PurplePenZones fork): zones, corridors and a "not a competition map" marking.
+            PurplePen.Zones.ZonePlanningMap.AddToPrintLayout(eventDB, appearance, layout, page.mapRectangle);
+
             // Set the course layout into the map display
             mapDisplay.SetCourse(layout);
             mapDisplay.SetPrintArea(null);

@@ -444,6 +444,8 @@
                                             ToggleType="CheckBox" IsChecked="{Binding ShowBlackCorridorsChecked, Mode=TwoWay}"/>
                         </NativeMenu>
                     </NativeMenuItem>
+                    <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Skapa planeringskarta (PDF)…" Command="{Binding CreatePlanningMapPdfCommand}"/>
                 </NativeMenu>
             </NativeMenuItem>
 

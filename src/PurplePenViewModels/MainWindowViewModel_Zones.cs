@@ -2,6 +2,7 @@
 // Commands of the "Zones and corridors" menu. The menu items pass the kind or level as text,
 // in the same form as in the event file (e.g. "game-refuge-taped-continuous", "orange").
 
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -157,6 +158,68 @@ namespace PurplePen.ViewModels
         private void RedrawZones()
         {
             controller?.ForceChangeUpdate(true);
+        }
+        // ---- Planning map ----
+
+        CoursePdfSettings? planningPdfSettings;
+
+        /// <summary>
+        /// Creates planning map PDFs: the usual PDF dialog, with its own settings and file names
+        /// starting with "Planeringskarta", and every zone and corridor drawn on the map.
+        /// </summary>
+        [RelayCommand]
+        private async Task CreatePlanningMapPdf()
+        {
+            if (controller == null) { return; }
+
+            CoursePdfSettings settings;
+            if (planningPdfSettings != null) {
+                settings = planningPdfSettings.Clone();
+            }
+            else {
+                settings = new CoursePdfSettings {
+                    fileDirectory = true,
+                    mapDirectory = false,
+                    outputDirectory = System.IO.Path.GetDirectoryName(controller.FileName) ?? "",
+                    filePrefix = ZonePlanningMap.FilePrefix,
+                    RenderControlDescriptions = false,
+                };
+            }
+            if (controller.MapType == MapType.PDF)
+                settings.CropLargePrintArea = true;
+
+            CreatePdfCoursesDialogViewModel vm = new CreatePdfCoursesDialogViewModel {
+                EventDB = controller.GetEventDB(),
+                Controller = controller,
+                ShowMergeParts = controller.AnyMultipart(),
+                EnableChangeCropping = controller.MapType != MapType.PDF,
+                Settings = settings,
+            };
+
+            while (await Services.DialogService.ShowDialogAsync(vm)) {
+                CoursePdfSettings chosen = vm.Settings;
+                if (string.IsNullOrWhiteSpace(chosen.filePrefix))
+                    chosen.filePrefix = ZonePlanningMap.FilePrefix;   // never replace the course PDFs
+
+                List<string> overwritingFiles = controller.OverwritingPdfFiles(chosen);
+                if (overwritingFiles.Count > 0) {
+                    OverwritingFilesDialogViewModel overwriteVm = new OverwritingFilesDialogViewModel {
+                        Filenames = overwritingFiles,
+                    };
+                    if (!await Services.DialogService.ShowDialogAsync(overwriteVm))
+                        continue;
+                }
+
+                planningPdfSettings = chosen;
+                ZonePlanningMap.Active = true;
+                try {
+                    controller.CreateCoursePdfs(chosen);
+                }
+                finally {
+                    ZonePlanningMap.Active = false;
+                }
+                break;
+            }
         }
     }
 }

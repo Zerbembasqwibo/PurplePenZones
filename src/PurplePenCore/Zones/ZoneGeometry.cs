@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 
 namespace PurplePen.Zones
 {
@@ -155,6 +156,61 @@ namespace PurplePen.Zones
         static PointF Unrotate(double x, double y, double cos, double sin)
         {
             return new PointF((float)(x * cos - y * sin), (float)(x * sin + y * cos));
+        }
+
+        /// <summary>The point a fraction (0 to 1) of the way along a polyline.</summary>
+        public static PointF PointAlongPolyline(IReadOnlyList<PointF> points, double fraction)
+        {
+            if (points.Count == 0)
+                return PointF.Empty;
+            double target = PolylineLength(points) * Math.Max(0, Math.Min(1, fraction));
+            for (int i = 1; i < points.Count; ++i) {
+                double d = Distance(points[i - 1], points[i]);
+                if (target <= d && d > 0) {
+                    double t = target / d;
+                    return new PointF((float)(points[i - 1].X + t * (points[i].X - points[i - 1].X)),
+                                      (float)(points[i - 1].Y + t * (points[i].Y - points[i - 1].Y)));
+                }
+                target -= d;
+            }
+            return points[points.Count - 1];
+        }
+
+        /// <summary>
+        /// A point inside a polygon to put a label at: its centroid, or, for a shape where the
+        /// centroid falls outside (such as a U), the middle of the widest stretch across it.
+        /// </summary>
+        public static PointF LabelPoint(IReadOnlyList<PointF> polygon)
+        {
+            int n = polygon.Count;
+            double a = 0, cx = 0, cy = 0;
+            for (int i = 0, j = n - 1; i < n; j = i++) {
+                double f = (double)polygon[j].X * polygon[i].Y - (double)polygon[i].X * polygon[j].Y;
+                a += f;
+                cx += (polygon[j].X + polygon[i].X) * f;
+                cy += (polygon[j].Y + polygon[i].Y) * f;
+            }
+            PointF centroid = Math.Abs(a) < 1e-12
+                ? new PointF(polygon.Average(p => p.X), polygon.Average(p => p.Y))
+                : new PointF((float)(cx / (3 * a)), (float)(cy / (3 * a)));
+            if (Locate(centroid, polygon) == PointLocation.Inside)
+                return centroid;
+
+            // Horizontal line through the centroid's height: take the middle of the longest piece inside.
+            float minY = polygon.Min(p => p.Y), maxY = polygon.Max(p => p.Y);
+            PointF best = centroid;
+            double bestLength = -1;
+            for (int k = 1; k < 20; ++k) {
+                double y = minY + (maxY - minY) * k / 20.0;
+                foreach (PointF[] piece in HatchLines(polygon, 0, maxY - minY + 1, y - Math.Floor(y / (maxY - minY + 1)) * (maxY - minY + 1))) {
+                    double len = Distance(piece[0], piece[1]);
+                    if (len > bestLength) {
+                        bestLength = len;
+                        best = new PointF((piece[0].X + piece[1].X) / 2, (piece[0].Y + piece[1].Y) / 2);
+                    }
+                }
+            }
+            return best;
         }
 
         /// <summary>Converts a length in map millimeters to meters in the terrain.</summary>

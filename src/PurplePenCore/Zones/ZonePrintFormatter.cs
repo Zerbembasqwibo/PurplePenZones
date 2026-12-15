@@ -28,10 +28,10 @@ namespace PurplePen.Zones
 
     public static class ZonePrintFormatter
     {
-        // Boundary line of 709, in millimeters at the course scale. ISOM 2017-2 doesn't give
-        // the dash and gap of the dashed line, so these are chosen to read clearly as dashed.
+        // Boundary line of 709, in millimeters at the course scale: 0.25 mm wide; when dashed,
+        // 3.0 mm dashes with 0.5 mm gaps.
         public const float BoundaryWidth = 0.25F;
-        public const float BoundaryDash = 1.5F;
+        public const float BoundaryDash = 3.0F;
         public const float BoundaryGap = 0.5F;
 
         public static void AddOutOfBoundsZones(EventDB eventDB, float courseObjRatio, CourseAppearance appearance, CourseLayout layout, CourseLayer layer)

@@ -131,5 +131,43 @@ namespace PurplePenZones.Tests
             List<ZoneDrawingLine> lines = ZoneDrawing.Create(Sample(), new ZoneDrawingOptions { ShowShortestRoutes = false });
             Assert.IsFalse(lines.Any(l => l.Color == orange && l.Dashed && l.Points.Length == 4));
         }
+        [TestMethod]
+        public void LabelPointIsInsideEvenForUShape()
+        {
+            PointF[] square = Rect(0, 0, 10, 10);
+            Assert.AreEqual(P(5, 5), ZoneGeometry.LabelPoint(square));
+
+            // A U shape: the centroid falls in the opening, so another point inside is used.
+            PointF[] u = { P(0, 0), P(30, 0), P(30, 30), P(20, 30), P(20, 10), P(10, 10), P(10, 30), P(0, 30) };
+            PointF p = ZoneGeometry.LabelPoint(u);
+            Assert.AreEqual(PointLocation.Inside, ZoneGeometry.Locate(p, u), p.ToString());
+        }
+
+        [TestMethod]
+        public void PointHalfwayAlongLine()
+        {
+            Assert.AreEqual(P(10, 5), ZoneGeometry.PointAlongPolyline(new[] { P(0, 0), P(10, 0), P(10, 20) }, 0.5));
+            Assert.AreEqual(P(0, 0), ZoneGeometry.PointAlongPolyline(new[] { P(0, 0), P(10, 0) }, 0));
+            Assert.AreEqual(P(10, 0), ZoneGeometry.PointAlongPolyline(new[] { P(0, 0), P(10, 0) }, 1));
+        }
+
+        [TestMethod]
+        public void ParkingZonesGetCarLabels()
+        {
+            ZoneData data = new ZoneData();
+            data.Zones.Add(new Zone { Id = 1, Kind = ZoneKind.Parking, Points = Rect(0, 0, 10, 10) });   // 10 000 m² at 1:10 000
+            data.Zones.Add(new Zone { Id = 2, Kind = ZoneKind.Parking, ParkingLayout = ParkingLayout.LinePerpendicular, Points = new[] { P(0, 20), P(10, 20) } });
+            data.Zones.Add(new Zone { Id = 3, Kind = ZoneKind.Arena, Points = Rect(20, 0, 30, 10) });
+
+            List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings());
+            Assert.AreEqual(2, labels.Count);
+            Assert.AreEqual("\u2248 400 bilar", labels[0].Text);
+            Assert.AreEqual(P(5, 5), labels[0].Center);
+            Assert.AreEqual("\u2248 40 bilar", labels[1].Text);
+            Assert.AreEqual(P(5, 20), labels[1].Center);
+
+            Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 0, new ParkingSettings()).Count);
+            Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowZones = false }).Count);
+        }
     }
 }
