@@ -1,0 +1,131 @@
+<!--
+    ZonePropertiesDialog.axaml (PurplePenZones fork)
+    Properties of a zone, corridor, or start or finish for corridors. Only the parts that
+    apply to the kind of object are shown. Data comes from ZonePropertiesDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:resx="using:AvPurplePen"
+        xmlns:avutil="using:AvUtil"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="420" d:DesignHeight="400"
+        x:Class="AvPurplePen.Views.ZonePropertiesDialog"
+        Classes="dialog"
+        x:DataType="vm:ZonePropertiesDialogViewModel"
+        Title="Purple Pen"
+        Icon="/Assets/transparent.ico"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <DockPanel Margin="12">
+
+        <!-- OK / Cancel buttons (lower right) -->
+        <UniformGrid DockPanel.Dock="Bottom"
+                     HorizontalAlignment="Right"
+                     Rows="1"
+                     ColumnSpacing="8"
+                     Margin="0,16,0,0">
+            <Button Content="{resx:Localize OKButton}"
+                    MinWidth="85"
+                    HorizontalContentAlignment="Center"
+                    IsDefault="True"
+                    Click="OkButton_Click"/>
+            <Button Content="{resx:Localize CancelButton}"
+                    MinWidth="85"
+                    HorizontalContentAlignment="Center"
+                    IsCancel="True"
+                    Click="CancelButton_Click"/>
+        </UniformGrid>
+
+        <StackPanel Spacing="6">
+
+            <TextBlock Text="Namn"/>
+            <TextBox x:Name="nameTextBox"
+                     avutil:InitialFocus.IsEnabled="True"
+                     Text="{Binding Name, Mode=TwoWay}"/>
+
+            <!-- Area zone -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsAreaZone}">
+                <TextBlock Text="Typ av zon"/>
+                <ComboBox ItemsSource="{Binding KindChoices}"
+                          SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+                <TextBlock Text="Typ av snitsel (t.ex. blå/gul)"/>
+                <TextBox Text="{Binding TapeType, Mode=TwoWay}"
+                         IsEnabled="{Binding IsTapeTypeEnabled}"/>
+            </StackPanel>
+
+            <!-- Line zone: parking along a road -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsLineZone}">
+                <TextBlock Text="Typ av parkering"/>
+                <ComboBox ItemsSource="{Binding ParkingLayoutChoices}"
+                          SelectedIndex="{Binding SelectedParkingLayoutIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <!-- Any zone -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsZone}">
+                <TextBlock Text="Kommentar"/>
+                <TextBox Text="{Binding Comment, Mode=TwoWay}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="60"/>
+            </StackPanel>
+
+            <!-- Corridor -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsCorridor}">
+                <TextBlock Text="Färg (svårighetsgrad)"/>
+                <ComboBox ItemsSource="{Binding LevelChoices}"
+                          SelectedIndex="{Binding SelectedLevelIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+                <CheckBox Content="Dölj stråket på kartan"
+                          IsChecked="{Binding Hidden, Mode=TwoWay}"/>
+
+                <Grid ColumnDefinitions="*,12,*">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="Starter" FontWeight="SemiBold"/>
+                        <ItemsControl ItemsSource="{Binding Starts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ZoneTerminalChoice">
+                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked, Mode=TwoWay}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                        <TextBlock Text="Mål" FontWeight="SemiBold"/>
+                        <ItemsControl ItemsSource="{Binding Finishes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ZoneTerminalChoice">
+                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked, Mode=TwoWay}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <!-- Start or finish -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsTerminal}">
+                <TextBlock Text="Start eller mål"/>
+                <ComboBox ItemsSource="{Binding TerminalKindChoices}"
+                          SelectedIndex="{Binding SelectedTerminalKindIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <!-- Information (read only) -->
+            <Border BorderBrush="Gray" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,6,0,0">
+                <TextBlock Text="{Binding Information}" TextWrapping="Wrap" Opacity="0.8"/>
+            </Border>
+
+        </StackPanel>
+    </DockPanel>
+</Window>
