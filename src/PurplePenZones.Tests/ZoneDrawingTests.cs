@@ -79,11 +79,8 @@ namespace PurplePenZones.Tests
             uint purple = ZoneDrawing.ZoneColor(ZoneKind.GameRefugeTapedContinuous);
             uint orange = DifficultyLevelInfo.EdgeColor(DifficultyLevel.Orange);
 
-            // Out-of-bounds zone: cross hatch and a solid closed boundary.
-            Assert.IsTrue(lines.Count(l => l.Color == purple && l.Points.Length == 2) > 10);
-            ZoneDrawingLine boundary = lines.Single(l => l.Color == purple && l.Points.Length == 5);
-            Assert.IsFalse(boundary.Dashed);
-            Assert.AreEqual(boundary.Points[0], boundary.Points[4]);
+            // Out-of-bounds zone: not drawn here, because it is drawn as ISOM 709 with the courses.
+            Assert.IsFalse(lines.Any(l => l.Color == purple));
 
             // Parking along a road: one thick line.
             Assert.AreEqual(1, lines.Count(l => l.Color == ZoneDrawing.ZoneColor(ZoneKind.Parking)));
@@ -98,6 +95,17 @@ namespace PurplePenZones.Tests
 
             // A start triangle and a finish double circle.
             Assert.AreEqual(3, lines.Count(l => l.Color == 0xFF444444));
+        }
+
+        [TestMethod]
+        public void UnmarkedGameRefugeIsDrawnWithDashedEdge()
+        {
+            ZoneData data = new ZoneData();
+            data.Zones.Add(new Zone { Id = 1, Kind = ZoneKind.GameRefugeUnmarked, Points = Rect(0, 0, 20, 20) });
+            List<ZoneDrawingLine> lines = ZoneDrawing.Create(data);
+            uint color = ZoneDrawing.ZoneColor(ZoneKind.GameRefugeUnmarked);
+            Assert.IsTrue(lines.Any(l => l.Color == color && l.Dashed && l.Points.Length == 5));
+            Assert.IsTrue(lines.Count(l => l.Color == color && l.Points.Length == 2) > 5);
         }
 
         [TestMethod]
