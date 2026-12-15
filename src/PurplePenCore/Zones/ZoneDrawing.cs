@@ -44,7 +44,6 @@ namespace PurplePen.Zones
         const float ZoneEdgeWidth = 0.3F;
         const float ZoneHatchWidth = 0.12F;
         const float ZoneHatchSpacing = 1.5F;
-        const float OutOfBoundsHatchSpacing = 0.8F;
         const float ParkingLineWidth = 0.8F;
 
         // Corridors
@@ -120,26 +119,10 @@ namespace PurplePen.Zones
             if (zone.Points.Length < 3)
                 return;
 
-            if (ZoneKindInfo.IsOutOfBounds(zone.Kind)) {
-                // Looks like ISOM 709: cross hatch, and a boundary line that shows how it is taped.
-                foreach (double angle in new[] { 45.0, 135.0 }) {
-                    foreach (PointF[] hatch in ZoneGeometry.HatchLines(zone.Points, angle, OutOfBoundsHatchSpacing, 0))
-                        lines.Add(new ZoneDrawingLine { Points = hatch, Color = color, Width = ZoneHatchWidth });
-                }
-                switch (ZoneKindInfo.PrintedBoundary(zone.Kind)) {
-                    case OutOfBoundsBoundary.Solid:
-                        lines.Add(new ZoneDrawingLine { Points = Closed(zone.Points), Color = color, Width = ZoneEdgeWidth });
-                        break;
-                    case OutOfBoundsBoundary.Dashed:
-                        lines.Add(new ZoneDrawingLine { Points = Closed(zone.Points), Color = color, Width = ZoneEdgeWidth, Dashed = true, DashLength = 1.5F, GapLength = 0.6F });
-                        break;
-                    default:
-                        // Not taped: only a hairline, so it can still be seen on screen.
-                        lines.Add(new ZoneDrawingLine { Points = Closed(zone.Points), Color = color, Width = ZoneHatchWidth });
-                        break;
-                }
+            // Out-of-bounds zones are drawn as real ISOM 709 with the courses (ZonePrintFormatter),
+            // exactly as they will be printed, so they aren't drawn here as well.
+            if (ZoneKindInfo.IsOutOfBounds(zone.Kind))
                 return;
-            }
 
             foreach (PointF[] hatch in ZoneGeometry.HatchLines(zone.Points, 135, ZoneHatchSpacing, 0))
                 lines.Add(new ZoneDrawingLine { Points = hatch, Color = color, Width = ZoneHatchWidth });

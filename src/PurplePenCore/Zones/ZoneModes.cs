@@ -488,6 +488,13 @@ namespace PurplePen.Zones
             return true;
         }
 
+        // The right button normally pans the map at once. Here it only pans if the mouse is moved,
+        // so that a plain right-click can open the properties.
+        public override DragAction RightButtonDown(Pane pane, PointF location, float pixelSize, ref bool displayUpdateNeeded)
+        {
+            return pane == Pane.Map ? DragAction.DelayedMapPan : DragAction.None;
+        }
+
         public override async Task<bool> RightButtonClick(Pane pane, PointF location, float pixelSize)
         {
             if (pane != Pane.Map || showProperties == null)
