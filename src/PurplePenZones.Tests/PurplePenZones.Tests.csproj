@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PurplePenCore\PurplePenCore.csproj" />
+    <ProjectReference Include="..\PurplePenViewModels\PurplePenViewModels.csproj" />
   </ItemGroup>
 
 </Project>

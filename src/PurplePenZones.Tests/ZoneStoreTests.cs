@@ -236,5 +236,27 @@ namespace PurplePenZones.Tests
             undomgr.Undo();
             CollectionAssert.AreEqual(new[] { start }, store.GetCorridor(corridor).StartIds);
         }
+        [TestMethod]
+        public void MoveCornerAndTerminal()
+        {
+            Setup();
+            int zone = InCommand("Add zone", () => store.AddZone(new Zone { Kind = ZoneKind.Arena, Points = Square(10) }));
+            int start = InCommand("Add start", () => store.AddTerminal(new CorridorTerminal { Location = P(5, 5) }));
+            ZoneObjectRef zoneRef = new ZoneObjectRef(ZoneObjectKind.Zone, zone);
+
+            Assert.AreEqual(2, store.Data.FindCorner(zoneRef, P(9.5f, 10.2f), 1));
+            Assert.AreEqual(-1, store.Data.FindCorner(zoneRef, P(5, 5), 1));
+
+            InCommand("Move corner", () => store.MoveCorner(zoneRef, 2, P(20, 20)));
+            Assert.AreEqual(P(20, 20), store.GetZone(zone).Points[2]);
+
+            InCommand("Move start", () => store.MoveCorner(new ZoneObjectRef(ZoneObjectKind.Terminal, start), 0, P(7, 7)));
+            Assert.AreEqual(P(7, 7), store.GetTerminal(start).Location);
+
+            undomgr.Undo();
+            undomgr.Undo();
+            Assert.AreEqual(P(10, 10), store.GetZone(zone).Points[2]);
+            Assert.AreEqual(P(5, 5), store.GetTerminal(start).Location);
+        }
     }
 }
