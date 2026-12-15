@@ -414,7 +414,36 @@
                     <NativeMenuItem Header="Start för stråk" Command="{Binding AddCorridorStartCommand}"/>
                     <NativeMenuItem Header="Mål för stråk" Command="{Binding AddCorridorFinishCommand}"/>
                     <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Ändra form på zon eller stråk…" Command="{Binding EditZoneShapesCommand}"/>
+                    <NativeMenuItem Header="Egenskaper för zon eller stråk…" Command="{Binding EditZonePropertiesCommand}"/>
                     <NativeMenuItem Header="Ta bort zon, stråk, start eller mål…" Command="{Binding DeleteZoneObjectCommand}"/>
+                    <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Visa zoner" Command="{Binding ToggleShowZonesCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowZonesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa stråk" Command="{Binding ToggleShowCorridorsCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowCorridorsChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa kortaste väg" Command="{Binding ToggleShowShortestRoutesCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowShortestRoutesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa stråk i färgen">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Grön" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="green"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowGreenCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Vit" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="white"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowWhiteCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Gul" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="yellow"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowYellowCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Orange" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="orange"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowOrangeCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Röd" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="red"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowRedCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Violett" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="violet"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowVioletCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Blå" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="blue"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowBlueCorridorsChecked, Mode=TwoWay}"/>
+                            <NativeMenuItem Header="Svart" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="black"
+                                            ToggleType="CheckBox" IsChecked="{Binding ShowBlackCorridorsChecked, Mode=TwoWay}"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
                 </NativeMenu>
             </NativeMenuItem>
 
