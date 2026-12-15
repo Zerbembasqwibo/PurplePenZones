@@ -131,6 +131,49 @@ namespace PurplePen.Zones
             SetData(newData);
         }
 
+        /// <summary>
+        /// Adds a corridor and connects it to the starts and finishes inside it. Returns the id.
+        /// </summary>
+        public int AddCorridorWithTerminalsInside(Corridor corridor)
+        {
+            ZoneData newData = data.Clone();
+            Corridor c = corridor.Clone();
+            c.Id = newData.NextId();
+            newData.AttachTerminalsInside(c);
+            newData.Corridors.Add(c);
+            SetData(newData);
+            return c.Id;
+        }
+
+        /// <summary>
+        /// Adds a start or finish and connects it to every corridor it lies in. Returns the id.
+        /// </summary>
+        public int AddTerminalToCorridorsAround(CorridorTerminal terminal)
+        {
+            ZoneData newData = data.Clone();
+            CorridorTerminal t = terminal.Clone();
+            t.Id = newData.NextId();
+            newData.Terminals.Add(t);
+            newData.AttachToCorridorsAround(t);
+            SetData(newData);
+            return t.Id;
+        }
+
+        /// <summary>Finds what is at a point on the map; see ZoneData.FindObjectAt.</summary>
+        public ZoneObjectRef? FindObjectAt(System.Drawing.PointF point, float tolerance)
+        {
+            return data.FindObjectAt(point, tolerance);
+        }
+
+        /// <summary>Removes a zone, corridor, or start or finish (one undo step).</summary>
+        public void Remove(ZoneObjectRef obj)
+        {
+            ZoneData newData = data.Clone();
+            if (!newData.Remove(obj))
+                throw new ArgumentException($"No {obj}");
+            SetData(newData);
+        }
+
         /// <summary>Replaces all zone data at once (one undo step).</summary>
         public void ReplaceAll(ZoneData newData)
         {

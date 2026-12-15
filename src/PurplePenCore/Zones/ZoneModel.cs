@@ -210,6 +210,23 @@ namespace PurplePen.Zones
         }
     }
 
+    public enum ZoneObjectKind { Zone, Corridor, Terminal }
+
+    /// <summary>Refers to one zone, corridor, or start or finish.</summary>
+    public struct ZoneObjectRef
+    {
+        public readonly ZoneObjectKind Kind;
+        public readonly int Id;
+
+        public ZoneObjectRef(ZoneObjectKind kind, int id)
+        {
+            Kind = kind;
+            Id = id;
+        }
+
+        public override string ToString() => $"{Kind} {Id}";
+    }
+
     /// <summary>
     /// All zone and corridor data of an event. Kept apart from the rest of the event so that
     /// the fork touches as little of the original code as possible.
@@ -246,6 +263,95 @@ namespace PurplePen.Zones
         /// does not change the shortest route, but controls and legs there give a warning.
         /// </summary>
         public IEnumerable<Zone> ZonesCoursesMustAvoid() => Zones.Where(z => !z.IsLine && ZoneKindInfo.BlocksCourses(z.Kind));
+
+        /// <summary>
+        /// The starts and finishes that lie inside (or on the edge of) a corridor. A new corridor
+        /// gets these automatically; the list can be changed afterwards.
+        /// </summary>
+        public void AttachTerminalsInside(Corridor corridor)
+        {
+            foreach (CorridorTerminal t in Terminals) {
+                if (ZoneGeometry.Locate(t.Location, corridor.Points) == PointLocation.Outside)
+                    continue;
+                List<int> list = t.IsFinish ? corridor.FinishIds : corridor.StartIds;
+                if (!list.Contains(t.Id))
+                    list.Add(t.Id);
+            }
+        }
+
+        /// <summary>Adds a start or finish to every corridor it lies inside (or on the edge of).</summary>
+        public void AttachToCorridorsAround(CorridorTerminal terminal)
+        {
+            foreach (Corridor c in Corridors) {
+                if (ZoneGeometry.Locate(terminal.Location, c.Points) == PointLocation.Outside)
+                    continue;
+                List<int> list = terminal.IsFinish ? c.FinishIds : c.StartIds;
+                if (!list.Contains(terminal.Id))
+                    list.Add(terminal.Id);
+            }
+        }
+
+        /// <summary>
+        /// Finds the object at a point, for clicking on the map. Starts and finishes come first,
+        /// then lines (parking along a road), then the smallest zone or corridor that contains the
+        /// point, so that a small zone inside a large corridor can be picked. tolerance is in map mm.
+        /// Returns null if nothing is there.
+        /// </summary>
+        public ZoneObjectRef? FindObjectAt(PointF point, float tolerance)
+        {
+            CorridorTerminal terminal = Terminals
+                .Where(t => ZoneGeometry.Distance(t.Location, point) <= tolerance)
+                .OrderBy(t => ZoneGeometry.Distance(t.Location, point))
+                .FirstOrDefault();
+            if (terminal != null)
+                return new ZoneObjectRef(ZoneObjectKind.Terminal, terminal.Id);
+
+            Zone line = Zones.Where(z => z.IsLine)
+                .Select(z => new { z, d = DistanceToPolyline(point, z.Points) })
+                .Where(x => x.d <= tolerance)
+                .OrderBy(x => x.d)
+                .Select(x => x.z)
+                .FirstOrDefault();
+            if (line != null)
+                return new ZoneObjectRef(ZoneObjectKind.Zone, line.Id);
+
+            var areas = Zones.Where(z => !z.IsLine && z.Points.Length >= 3)
+                    .Select(z => new { r = new ZoneObjectRef(ZoneObjectKind.Zone, z.Id), pts = z.Points })
+                .Concat(Corridors.Where(c => c.Points.Length >= 3)
+                    .Select(c => new { r = new ZoneObjectRef(ZoneObjectKind.Corridor, c.Id), pts = c.Points }))
+                .Where(x => ZoneGeometry.Locate(point, x.pts) != PointLocation.Outside)
+                .OrderBy(x => ZoneGeometry.Area(x.pts));
+            return areas.Select(x => (ZoneObjectRef?)x.r).FirstOrDefault();
+        }
+
+        /// <summary>Removes a zone, corridor, or start or finish. Returns false if it isn't there.</summary>
+        public bool Remove(ZoneObjectRef obj)
+        {
+            switch (obj.Kind) {
+                case ZoneObjectKind.Zone:
+                    return Zones.RemoveAll(z => z.Id == obj.Id) > 0;
+                case ZoneObjectKind.Corridor:
+                    return Corridors.RemoveAll(c => c.Id == obj.Id) > 0;
+                case ZoneObjectKind.Terminal:
+                    if (Terminals.RemoveAll(t => t.Id == obj.Id) == 0)
+                        return false;
+                    foreach (Corridor c in Corridors) {
+                        c.StartIds.Remove(obj.Id);
+                        c.FinishIds.Remove(obj.Id);
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        static double DistanceToPolyline(PointF p, PointF[] points)
+        {
+            double best = double.MaxValue;
+            for (int i = 1; i < points.Length; ++i)
+                best = Math.Min(best, ZoneGeometry.DistanceToSegment(p, points[i - 1], points[i]));
+            return best;
+        }
 
         public ZoneData Clone()
         {
