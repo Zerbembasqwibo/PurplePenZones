@@ -1,0 +1,61 @@
+name: Apply update
+
+# Upload a file named update-<something>.zip to the root of a branch. This workflow unpacks
+# it into the repository (every file lands at the path it has in the zip), removes the zip,
+# commits, and starts "Build and test" on the same branch.
+#
+# Note: GitHub doesn't let a workflow change files in .github/workflows, so changes to the
+# workflows themselves must still be made by hand.
+
+on:
+  push:
+    paths:
+      - 'update-*.zip'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the update
+        run: |
+          set -e
+          shopt -s nullglob
+          zips=(update-*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No update-*.zip found."
+            exit 0
+          fi
+          for z in "${zips[@]}"; do
+            echo "Applying $z:"
+            unzip -l "$z"
+            if unzip -Z1 "$z" | grep -E '(^/|\.\./|^\.github/workflows/)'; then
+              echo "The zip contains paths that are not allowed (above)."
+              exit 1
+            fi
+            unzip -o -q "$z" -d .
+            git rm -q "$z"
+          done
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -q -m "Apply update: ${{ github.event.head_commit.message }}"
+            git push
+          fi
+
+      # A push made by this workflow doesn't start other workflows, so start the build here.
+      - name: Start build and test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "${{ github.ref_name }}"
