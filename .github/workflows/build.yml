@@ -2,6 +2,9 @@ name: Build and test
 
 on:
   push:
+    # An uploaded update zip is unpacked by "Apply update", which then starts this workflow.
+    paths-ignore:
+      - 'update-*.zip'
   pull_request:
   workflow_dispatch:
 
