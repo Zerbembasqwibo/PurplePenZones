@@ -93,6 +93,9 @@ namespace PurplePen
                     courseLayout.AddCourseObject(courseObj);
             }
 
+            // Out-of-bounds zones (PurplePenZones fork): ISOM 709 on every course, on screen and in all output.
+            PurplePen.Zones.ZonePrintFormatter.AddOutOfBoundsZones(eventDB, courseObjRatio, appearance, courseLayout, layer);
+
             // Go through all the descriptions in the view and process them to create course objects
             if (options.showDescriptions)
             {
