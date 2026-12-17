@@ -17,6 +17,7 @@ namespace PurplePen.Zones
         public static bool ShowZones = true;
         public static bool ShowCorridors = true;
         public static bool ShowShortestRoutes = true;
+        public static bool ShowNames = true;
         public static readonly HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         public static ZoneDrawingOptions CreateDrawingOptions()
@@ -25,6 +26,7 @@ namespace PurplePen.Zones
                 ShowZones = ShowZones,
                 ShowCorridors = ShowCorridors,
                 ShowShortestRoutes = ShowShortestRoutes,
+                ShowNames = ShowNames,
             };
             options.HiddenLevels.UnionWith(HiddenLevels);
             return options;

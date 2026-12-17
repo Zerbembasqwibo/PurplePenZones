@@ -424,6 +424,8 @@
                                     ToggleType="CheckBox" IsChecked="{Binding ShowCorridorsChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa kortaste väg" Command="{Binding ToggleShowShortestRoutesCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ShowShortestRoutesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa namn och längder" Command="{Binding ToggleShowZoneNamesCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowZoneNamesChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa stråk i färgen">
                         <NativeMenu>
                             <NativeMenuItem Header="Grön" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="green"

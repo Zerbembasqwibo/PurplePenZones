@@ -63,7 +63,7 @@ namespace PurplePen.Zones
             switch (level) {
                 case DifficultyLevel.Green: return 0xFF2E8B3A;
                 case DifficultyLevel.White: return 0xFF8C8C8C;
-                case DifficultyLevel.Yellow: return 0xFFC9A400;
+                case DifficultyLevel.Yellow: return 0xFFB89500;
                 case DifficultyLevel.Orange: return 0xFFE07000;
                 case DifficultyLevel.Red: return 0xFFC62828;
                 case DifficultyLevel.Violet: return 0xFF5A4FC4;

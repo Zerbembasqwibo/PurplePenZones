@@ -262,6 +262,9 @@ namespace PurplePen
                 },
                 MiscText.CannotLoadMapFile, MapFileName);
 
+            // PurplePenZones: areas that may not be entered (520) in the new map.
+            PurplePen.Zones.ZoneMapReader.Update(mapDisplay);
+
             if (MapFileName != null) {
                 mapFileLastWrite = File.GetLastWriteTime(MapFileName);
                 referencedFileTimestamps.Clear();

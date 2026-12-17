@@ -88,7 +88,8 @@ namespace PurplePenZones.Tests
             // Corridor: a dashed closed edge, hatch lines, and the route around the zone.
             List<ZoneDrawingLine> orangeLines = lines.Where(l => l.Color == orange).ToList();
             Assert.IsTrue(orangeLines.Any(l => l.Dashed && l.Points.Length == 5));
-            Assert.IsTrue(orangeLines.Count(l => !l.Dashed && l.Points.Length == 2) > 5);
+            // The hatching is a lighter tint of the edge color, so text and map stay readable.
+            Assert.IsTrue(lines.Count(l => l.Color == ZoneDrawing.Tint(orange, 0.35) && !l.Dashed && l.Points.Length == 2) > 5);
             ZoneDrawingLine route = orangeLines.Single(l => l.Dashed && l.Points.Length == 4);
             Assert.AreEqual(P(10, 50), route.Points[0]);
             Assert.AreEqual(P(90, 50), route.Points[3]);
@@ -105,7 +106,7 @@ namespace PurplePenZones.Tests
             List<ZoneDrawingLine> lines = ZoneDrawing.Create(data);
             uint color = ZoneDrawing.ZoneColor(ZoneKind.GameRefugeUnmarked);
             Assert.IsTrue(lines.Any(l => l.Color == color && l.Dashed && l.Points.Length == 5));
-            Assert.IsTrue(lines.Count(l => l.Color == color && l.Points.Length == 2) > 5);
+            Assert.IsTrue(lines.Count(l => l.Color == ZoneDrawing.Tint(color, 0.45) && l.Points.Length == 2) > 5);
         }
 
         [TestMethod]
@@ -159,15 +160,65 @@ namespace PurplePenZones.Tests
             data.Zones.Add(new Zone { Id = 2, Kind = ZoneKind.Parking, ParkingLayout = ParkingLayout.LinePerpendicular, Points = new[] { P(0, 20), P(10, 20) } });
             data.Zones.Add(new Zone { Id = 3, Kind = ZoneKind.Arena, Points = Rect(20, 0, 30, 10) });
 
-            List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings());
+            // Without names: only the numbers of cars.
+            ZoneDrawingOptions noNames = new ZoneDrawingOptions { ShowNames = false };
+            List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), noNames);
             Assert.AreEqual(2, labels.Count);
             Assert.AreEqual("\u2248 400 bilar", labels[0].Text);
-            Assert.AreEqual(P(5, 5), labels[0].Center);
+            Assert.AreEqual(P(5, 5), labels[0].Center);           // too wide to fit inside: in the middle
+            Assert.IsTrue(labels[0].Bold);
             Assert.AreEqual("\u2248 40 bilar", labels[1].Text);
-            Assert.AreEqual(P(5, 20), labels[1].Center);
+            Assert.AreEqual(5, labels[1].Center.X, 1e-4);         // beside the road, not on it
+            Assert.IsTrue(labels[1].Center.Y > 21);
 
             Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 0, new ParkingSettings()).Count);
             Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowZones = false }).Count);
+        }
+
+        [TestMethod]
+        public void ZonesGetNamesWithOutline()
+        {
+            ZoneData data = new ZoneData();
+            data.Zones.Add(new Zone { Id = 1, Kind = ZoneKind.Parking, Name = "Åkern", Points = Rect(0, 0, 40, 40) });
+            data.Zones.Add(new Zone { Id = 3, Kind = ZoneKind.Arena, Points = Rect(50, 0, 90, 40) });
+
+            List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings());
+            CollectionAssert.AreEqual(new[] { "Åkern", "\u2248 6400 bilar", "Arena" }, labels.Select(l => l.Text).ToArray());
+            Assert.IsTrue(labels.All(l => l.HaloWidth > 0));
+            Assert.IsTrue(labels[0].Center.Y > labels[1].Center.Y);   // the name above the number
+            Assert.AreEqual(labels[0].Center.X, labels[1].Center.X, 1e-4);
+            Assert.IsTrue(labels.Take(2).All(l => ZoneGeometry.Locate(l.Center, data.Zones[0].Points) == PointLocation.Inside));
+            Assert.AreEqual(ZoneDrawing.ReadableTextColor(ZoneDrawing.ZoneColor(ZoneKind.Arena)), labels[2].Color);
+        }
+
+        [TestMethod]
+        public void LabelsAvoidRoutesAndEachOther()
+        {
+            // A long corridor with its route along the middle: the text goes beside the route.
+            ZoneData data = new ZoneData();
+            data.Terminals.Add(new CorridorTerminal { Id = 1, Location = P(5, 20) });
+            data.Terminals.Add(new CorridorTerminal { Id = 2, IsFinish = true, Location = P(95, 20) });
+            data.Corridors.Add(new Corridor { Id = 3, Name = "Gul 1", Level = DifficultyLevel.Yellow, Points = Rect(0, 0, 100, 40), StartIds = { 1 }, FinishIds = { 2 } });
+
+            List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings());
+            Assert.AreEqual(2, labels.Count);
+            Assert.AreEqual("Gul 1", labels[0].Text);
+            Assert.IsTrue(labels[0].Bold);
+            Assert.AreEqual("kortast 0,9 km", labels[1].Text);
+            float textHeight = labels[0].DigitHeight * 2;
+            Assert.IsTrue(labels.All(l => Math.Abs(l.Center.Y - 20) > textHeight / 2), "the text must not lie on the route");
+            Assert.IsTrue(labels.All(l => ZoneGeometry.Locate(l.Center, data.Corridors[0].Points) == PointLocation.Inside));
+        }
+
+        [TestMethod]
+        public void ColorsForHatchingAndText()
+        {
+            Assert.AreEqual(0xFFFFFFFF, ZoneDrawing.Tint(0xFF000000, 1));
+            Assert.AreEqual(0xFF000000, ZoneDrawing.Tint(0xFF000000, 0));
+            Assert.AreEqual(0xFF808080, ZoneDrawing.Tint(0xFF000000, 128 / 255.0));
+            Assert.AreEqual(0xFF444444, ZoneDrawing.ReadableTextColor(0xFF444444));   // dark enough already
+            uint yellow = ZoneDrawing.ReadableTextColor(DifficultyLevelInfo.EdgeColor(DifficultyLevel.Yellow));
+            Assert.IsTrue(((yellow >> 8) & 0xFF) < ((DifficultyLevelInfo.EdgeColor(DifficultyLevel.Yellow) >> 8) & 0xFF));
         }
     }
 }

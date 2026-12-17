@@ -111,6 +111,19 @@ namespace PurplePen.Zones
                             problems.Add($"{k.Label} ligger utanför stråket {corridorName}.");
                     }
 
+                    // Straight legs that leave the corridor although both ends are in it.
+                    // (A leg to a control outside is already reported through that control.)
+                    foreach ((int from, int to) in course.Legs) {
+                        if (from < 0 || to < 0 || from >= course.Controls.Count || to >= course.Controls.Count)
+                            continue;
+                        CheckControl a = course.Controls[from], b = course.Controls[to];
+                        if (ZoneGeometry.Locate(a.Location, corridor.Points) == PointLocation.Outside ||
+                            ZoneGeometry.Locate(b.Location, corridor.Points) == PointLocation.Outside)
+                            continue;
+                        if (ZoneGeometry.SegmentLeavesPolygon(a.Location, b.Location, corridor.Points))
+                            problems.Add($"Sträckan {a.Label}–{b.Label} går rakt utanför stråket {corridorName}. Kontrollera vägvalen.");
+                    }
+
                     // A corridor whose shortest way from start to finish is already longer than the target.
                     (double min, double max)? target = CourseLengths.TargetRangeOfCourse(data, course.CourseId);
                     if (target.HasValue && mapScale > 0) {
@@ -147,6 +160,23 @@ namespace PurplePen.Zones
                 }
             }
 
+            // Controls and straight legs in areas of the map that shall not be entered (520).
+            IReadOnlyList<PointF[]> mapAreas = ZoneMapObstacles.Current;
+            if (mapAreas.Count > 0) {
+                foreach (CheckControl k in course.Controls) {
+                    if (ZoneMapObstacles.AreaAt(k.Location, mapAreas) != null)
+                        problems.Add($"{k.Label} ligger i ett område som inte får beträdas (520 på kartan).");
+                }
+                foreach ((int from, int to) in course.Legs) {
+                    if (from < 0 || to < 0 || from >= course.Controls.Count || to >= course.Controls.Count)
+                        continue;
+                    CheckControl a = course.Controls[from], b = course.Controls[to];
+                    RectangleF legBounds = ZoneGeometry.Bounds(new[] { a.Location, b.Location });
+                    if (ZoneMapObstacles.Within(mapAreas, legBounds).Any(area => ZoneGeometry.SegmentEntersPolygon(a.Location, b.Location, area)))
+                        problems.Add($"Sträckan {a.Label}–{b.Label} går rakt genom ett område som inte får beträdas (520 på kartan). Kontrollera vägvalen.");
+                }
+            }
+
             // Straight legs through zones that competitors may not, or should not, enter.
             foreach ((int from, int to) in course.Legs) {
                 if (from < 0 || to < 0 || from >= course.Controls.Count || to >= course.Controls.Count)
@@ -169,6 +199,11 @@ namespace PurplePen.Zones
         {
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             int total = 0;
+            int mapAreas = ZoneMapObstacles.Current.Count;
+            sb.AppendLine(mapAreas == 0
+                ? "Kartan har inga områden med symbol 520 (eller ingen OCAD- eller OOM-karta är laddad)."
+                : $"Kartan har {mapAreas} områden med symbol 520. Kortaste vägarna går runt dem och sträckor genom dem rapporteras.");
+            sb.AppendLine();
             foreach (CheckCourse course in courses) {
                 List<string> problems = Check(data, course, mapScale);
                 total += problems.Count;

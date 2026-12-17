@@ -241,18 +241,21 @@ namespace PurplePenZones.Tests
             StringAssert.Contains(text, "Riktlängd för klasser i svart: 5,6 km");
 
             List<ZoneDrawingLabel> labels = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings());
-            Assert.AreEqual(1, labels.Count);
-            Assert.AreEqual("4,0 km (rikt 5,6 km)", labels[0].Text);
-            Assert.AreEqual(P(210, 50), labels[0].Center);
-            Assert.AreEqual(DifficultyLevelInfo.EdgeColor(DifficultyLevel.Black), labels[0].Color);
+            CollectionAssert.AreEqual(new[] { "Svart 1", "kortast 4,0 km \u00b7 rikt 5,6 km" }, labels.Select(l => l.Text).ToArray());
+            Assert.AreEqual(ZoneDrawing.ReadableTextColor(DifficultyLevelInfo.EdgeColor(DifficultyLevel.Black)), labels[1].Color);
 
-            Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowShortestRoutes = false }).Count);
+            // Without routes the target is still shown under the name; without names, only with a route.
+            CollectionAssert.AreEqual(new[] { "Svart 1", "rikt 5,6 km" },
+                ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowShortestRoutes = false }).Select(l => l.Text).ToArray());
+            CollectionAssert.AreEqual(new[] { "kortast 4,0 km \u00b7 rikt 5,6 km" },
+                ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowNames = false }).Select(l => l.Text).ToArray());
+            Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), new ZoneDrawingOptions { ShowNames = false, ShowShortestRoutes = false }).Count);
             ZoneDrawingOptions hidden = new ZoneDrawingOptions();
             hidden.HiddenLevels.Add(DifficultyLevel.Black);
             Assert.AreEqual(0, ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings(), hidden).Count);
 
             data.Classes.Clear();
-            Assert.AreEqual("4,0 km", ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings())[0].Text);
+            Assert.AreEqual("kortast 4,0 km", ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings())[1].Text);
         }
     }
 }

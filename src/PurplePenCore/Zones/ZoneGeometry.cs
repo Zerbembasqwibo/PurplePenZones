@@ -193,6 +193,122 @@ namespace PurplePen.Zones
             return false;
         }
 
+        /// <summary>
+        /// True if some part of the straight line from a to b lies outside a polygon. Running along
+        /// the edge or touching a corner counts as inside, so a leg that follows the corridor's
+        /// edge is not reported.
+        /// </summary>
+        public static bool SegmentLeavesPolygon(PointF a, PointF b, IReadOnlyList<PointF> polygon)
+        {
+            int n = polygon.Count;
+            if (n < 3)
+                return true;
+            double dx = (double)b.X - a.X, dy = (double)b.Y - a.Y, len2 = dx * dx + dy * dy;
+            if (len2 == 0)
+                return Locate(a, polygon) == PointLocation.Outside;
+
+            // Cut the line wherever it meets an edge, then test the middle of each piece.
+            List<double> cuts = new List<double> { 0, 1 };
+            for (int i = 0; i < n; ++i) {
+                PointF c = polygon[i], d = polygon[(i + 1) % n];
+                double ex = (double)d.X - c.X, ey = (double)d.Y - c.Y;
+                double denom = dx * ey - dy * ex;
+                if (Math.Abs(denom) > 1e-12) {
+                    double t = (((double)c.X - a.X) * ey - ((double)c.Y - a.Y) * ex) / denom;
+                    double u = (((double)c.X - a.X) * dy - ((double)c.Y - a.Y) * dx) / denom;
+                    if (t > 0 && t < 1 && u >= -1e-9 && u <= 1 + 1e-9)
+                        cuts.Add(t);
+                }
+                foreach (PointF v in new[] { c, d }) {
+                    double t = (((double)v.X - a.X) * dx + ((double)v.Y - a.Y) * dy) / len2;
+                    if (t > 0 && t < 1 && IsOnSegment(v, a, b))
+                        cuts.Add(t);
+                }
+            }
+            cuts.Sort();
+            for (int i = 0; i < cuts.Count; ++i) {
+                double t = i == 0 ? 0 : (cuts[i - 1] + cuts[i]) / 2;
+                if (i > 0 && cuts[i] - cuts[i - 1] < 1e-9)
+                    continue;
+                PointF p = new PointF((float)(a.X + t * dx), (float)(a.Y + t * dy));
+                if (Locate(p, polygon) == PointLocation.Outside)
+                    return true;
+            }
+            return Locate(b, polygon) == PointLocation.Outside;
+        }
+
+        /// <summary>Bounding rectangle of some points.</summary>
+        public static RectangleF Bounds(IReadOnlyList<PointF> points)
+        {
+            if (points.Count == 0)
+                return RectangleF.Empty;
+            float minX = points[0].X, maxX = minX, minY = points[0].Y, maxY = minY;
+            foreach (PointF p in points) {
+                minX = Math.Min(minX, p.X); maxX = Math.Max(maxX, p.X);
+                minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
+            }
+            return RectangleF.FromLTRB(minX, minY, maxX, maxY);
+        }
+
+        /// <summary>
+        /// Fewer points along the same outline (Douglas–Peucker): no point of the original is
+        /// farther than tolerance from the result. Map outlines with many small curves become
+        /// much cheaper to route around.
+        /// </summary>
+        public static PointF[] Simplify(IReadOnlyList<PointF> points, double tolerance)
+        {
+            int n = points.Count;
+            if (n <= 3 || tolerance <= 0)
+                return points.ToArray();
+            bool[] keep = new bool[n];
+            keep[0] = keep[n - 1] = true;
+            Stack<(int, int)> stack = new Stack<(int, int)>();
+            stack.Push((0, n - 1));
+            while (stack.Count > 0) {
+                (int first, int last) = stack.Pop();
+                double maxDistance = 0;
+                int index = -1;
+                for (int i = first + 1; i < last; ++i) {
+                    double d = DistanceToSegment(points[i], points[first], points[last]);
+                    if (d > maxDistance) { maxDistance = d; index = i; }
+                }
+                if (index >= 0 && maxDistance > tolerance) {
+                    keep[index] = true;
+                    stack.Push((first, index));
+                    stack.Push((index, last));
+                }
+            }
+            List<PointF> result = new List<PointF>();
+            for (int i = 0; i < n; ++i) {
+                if (keep[i])
+                    result.Add(points[i]);
+            }
+            // A closed outline whose ends meet would otherwise collapse to a line.
+            if (result.Count < 3)
+                return points.ToArray();
+            return result.ToArray();
+        }
+
+        /// <summary>True if the segment from a to b touches or crosses the rectangle.</summary>
+        public static bool SegmentTouchesRect(PointF a, PointF b, RectangleF rect)
+        {
+            if (rect.Contains(a) || rect.Contains(b))
+                return true;
+            PointF tl = new PointF(rect.Left, rect.Top), tr = new PointF(rect.Right, rect.Top);
+            PointF br = new PointF(rect.Right, rect.Bottom), bl = new PointF(rect.Left, rect.Bottom);
+            return SegmentsIntersect(a, b, tl, tr) || SegmentsIntersect(a, b, tr, br) ||
+                   SegmentsIntersect(a, b, br, bl) || SegmentsIntersect(a, b, bl, tl);
+        }
+
+        /// <summary>True if two segments share at least one point.</summary>
+        public static bool SegmentsIntersect(PointF a, PointF b, PointF c, PointF d)
+        {
+            double d1 = Cross(c, d, a), d2 = Cross(c, d, b), d3 = Cross(a, b, c), d4 = Cross(a, b, d);
+            if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)))
+                return true;
+            return IsOnSegment(a, c, d) || IsOnSegment(b, c, d) || IsOnSegment(c, a, b) || IsOnSegment(d, a, b);
+        }
+
         /// <summary>The point a fraction (0 to 1) of the way along a polyline.</summary>
         public static PointF PointAlongPolyline(IReadOnlyList<PointF> points, double fraction)
         {

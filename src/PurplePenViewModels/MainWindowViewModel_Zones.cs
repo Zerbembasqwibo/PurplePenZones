@@ -97,6 +97,7 @@ namespace PurplePen.ViewModels
         [ObservableProperty] bool showZonesChecked = true;
         [ObservableProperty] bool showCorridorsChecked = true;
         [ObservableProperty] bool showShortestRoutesChecked = true;
+        [ObservableProperty] bool showZoneNamesChecked = true;
         [ObservableProperty] bool showGreenCorridorsChecked = true;
         [ObservableProperty] bool showWhiteCorridorsChecked = true;
         [ObservableProperty] bool showYellowCorridorsChecked = true;
@@ -127,6 +128,14 @@ namespace PurplePen.ViewModels
         {
             ZoneViewSettings.ShowShortestRoutes = !ZoneViewSettings.ShowShortestRoutes;
             ShowShortestRoutesChecked = ZoneViewSettings.ShowShortestRoutes;
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleShowZoneNames()
+        {
+            ZoneViewSettings.ShowNames = !ZoneViewSettings.ShowNames;
+            ShowZoneNamesChecked = ZoneViewSettings.ShowNames;
             RedrawZones();
         }
 

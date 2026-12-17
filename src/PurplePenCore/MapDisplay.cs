@@ -505,6 +505,12 @@ namespace PurplePen
         // and wait for the load to finish rather than act on the map display.
         public bool IsLoadingMap { get; private set; }
 
+        // PurplePenZones: the loaded OCAD or OpenOrienteering Mapper map, for reading areas with
+        // symbol 520. Null for no map and for bitmap and PDF maps.
+        internal Map ZonesMap {
+            get { return mapType == MapType.OCAD ? map : null; }
+        }
+
         // Set the map file used to draw.
         // The new map is loaded into locals and only stored into the fields once loading has fully succeeded,
         // so the fields are always mutually consistent (a Bitmap/PDF map type always has a bitmap, an OCAD map

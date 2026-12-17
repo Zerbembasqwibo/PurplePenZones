@@ -24,12 +24,30 @@ namespace PurplePen.Zones
         }
     }
 
-    /// <summary>A text of a zone on screen, such as the number of cars at a parking. Never hit by a click.</summary>
-    public class ZoneTextCourseObj : BasicTextCourseObj
+    /// <summary>
+    /// A text of a zone or corridor on the map, such as its name or the number of cars at a parking,
+    /// centered on a point and with an optional white outline. Never hit by a click.
+    /// </summary>
+    public class ZoneTextCourseObj : TextCourseObj
     {
-        public ZoneTextCourseObj(string text, RectangleF rectBounding, string fontName, TextEffects textEffects, SpecialColor color, float fontDigitHeight)
-            : base(Id<Special>.None, text, rectBounding, fontName, textEffects, color, fontDigitHeight)
+        public PointF centerPoint;
+
+        /// <param name="outlineWidth">Width of the white outline line around the letters, mm; 0 for none.</param>
+        public ZoneTextCourseObj(string text, PointF centerPoint, string fontName, TextEffects textEffects, SpecialColor color, float fontDigitHeight, float outlineWidth)
+            : base(Id<ControlPoint>.None, Id<CourseControl>.None, Id<Special>.None, text, centerPoint, fontName, textEffects, color,
+                   fontDigitHeight * BasicTextCourseObj.EmHeightToDigitHeightRatio(fontName, textEffects), outlineWidth)
         {
+            // Center the text on the point, as control codes are.
+            this.centerPoint = centerPoint;
+            topLeft = new PointF(centerPoint.X - size.Width / 2, centerPoint.Y + size.Height / 2);
+        }
+
+        protected override string SymDefName {
+            get { return "Zone text"; }
+        }
+
+        protected override int OcadIdIntegerPart {
+            get { return 795; }
         }
 
         public override double DistanceFromPoint(PointF pt)
@@ -57,18 +75,15 @@ namespace PurplePen.Zones
 
             Dictionary<uint, SpecialColor> colors = new Dictionary<uint, SpecialColor>();
             foreach (ZoneDrawingLabel label in ZoneDrawing.CreateLabels(data, eventDB.GetEvent().mapScale, new ParkingSettings(), options))
-                AddText(layout, layer, label.Text, label.Center, label.DigitHeight, ColorFor(colors, label.Color), false);
+                AddText(layout, layer, label.Text, label.Center, label.DigitHeight, ColorFor(colors, label.Color), label.Bold, label.HaloWidth);
         }
 
         /// <summary>Adds a text centered on a point, that can't be clicked.</summary>
-        public static void AddText(CourseLayout layout, CourseLayer layer, string text, PointF center, float digitHeight, SpecialColor color, bool bold)
+        /// <param name="haloWidth">How far a white outline reaches outside the letters, mm; 0 for none.</param>
+        public static void AddText(CourseLayout layout, CourseLayer layer, string text, PointF center, float digitHeight, SpecialColor color, bool bold, float haloWidth = 0)
         {
-            // Rough size: the text object places itself from the top left corner.
-            float width = text.Length * digitHeight * 0.75F;
-            float height = digitHeight * 1.4F;
-            RectangleF rect = RectangleF.FromLTRB(center.X - width / 2, center.Y - height / 2, center.X + width / 2, center.Y + height / 2);
-            ZoneTextCourseObj textObj = new ZoneTextCourseObj(text, rect, LabelFont,
-                bold ? TextEffects.Bold : TextEffects.Regular, color, digitHeight);
+            ZoneTextCourseObj textObj = new ZoneTextCourseObj(text, center, LabelFont,
+                bold ? TextEffects.Bold : TextEffects.Regular, color, digitHeight, haloWidth * 2);
             textObj.layer = layer;
             layout.AddCourseObject(textObj);
         }

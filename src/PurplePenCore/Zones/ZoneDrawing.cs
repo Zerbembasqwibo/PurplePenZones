@@ -34,6 +34,8 @@ namespace PurplePen.Zones
         public PointF Center;
         public float DigitHeight;
         public uint Color;          // ARGB
+        public bool Bold;
+        public float HaloWidth;     // width of a white outline around the letters, mm; 0 for none
 
         public override string ToString() => $"\"{Text}\" at {Center}";
     }
@@ -43,10 +45,14 @@ namespace PurplePen.Zones
         public bool ShowZones = true;
         public bool ShowCorridors = true;
         public bool ShowShortestRoutes = true;
+        public bool ShowNames = true;       // names of zones and corridors, and the corridors' lengths
         public HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
-        /// <summary>Areas from the map that shall not be entered (ISOM 520), as extra obstacles for routes.</summary>
-        public List<PointF[]> MapObstacles = new List<PointF[]>();
+        /// <summary>
+        /// Areas from the map that shall not be entered (ISOM 520), as obstacles for routes.
+        /// Null for the areas of the map now loaded (ZoneMapObstacles).
+        /// </summary>
+        public List<PointF[]> MapObstacles = null;
     }
 
     public static class ZoneDrawing
@@ -54,14 +60,16 @@ namespace PurplePen.Zones
         // Zones
         const float ZoneEdgeWidth = 0.3F;
         const float ZoneHatchWidth = 0.12F;
-        const float ZoneHatchSpacing = 1.5F;
+        const float ZoneHatchSpacing = 2.0F;
+        const double ZoneHatchTint = 0.45;        // hatch lines lighter than the edge, so text and map stay readable
         const float ParkingLineWidth = 0.8F;
 
         // Corridors
         const float CorridorEdgeWidth = 0.45F;
         const float CorridorEdgeDash = 2.0F;
         const float CorridorEdgeGap = 0.8F;
-        const float CorridorHatchWidth = 0.25F;
+        const float CorridorHatchWidth = 0.18F;
+        const double CorridorHatchTint = 0.35;
         const float CorridorHatchSlot = 0.5F;      // one slot per level; the pattern repeats every 8 slots
         const float CorridorHatchAngle = 45F;
 
@@ -118,58 +126,59 @@ namespace PurplePen.Zones
             return lines;
         }
 
-        const float LabelDigitHeight = 2.0F;
-
         /// <summary>
-        /// Texts to show on the map, so they can be read without clicking: the estimated number of
-        /// cars at each parking zone, and the length of each corridor's shortest route with the
-        /// target length of the classes in its color. No labels without a map scale.
+        /// Texts to show on the map, so they can be read without clicking: the name of each zone,
+        /// the estimated number of cars at each parking, and for each corridor its name, the length
+        /// of its shortest route and the target length of the classes in its color. The texts are
+        /// placed where they cover as few lines as possible and get a white outline.
+        /// No labels without a map scale.
         /// </summary>
         public static List<ZoneDrawingLabel> CreateLabels(ZoneData data, double mapScale, ParkingSettings parking, ZoneDrawingOptions options = null)
         {
-            options = options ?? new ZoneDrawingOptions();
-            List<ZoneDrawingLabel> labels = new List<ZoneDrawingLabel>();
-            if (mapScale <= 0)
-                return labels;
-
-            if (options.ShowZones) {
-                foreach (Zone zone in data.Zones) {
-                    if (zone.Kind != ZoneKind.Parking || zone.Points.Length < (zone.IsLine ? 2 : 3))
-                        continue;
-                    int cars = ParkingEstimate.EstimateCars(zone, mapScale, parking);
-                    labels.Add(new ZoneDrawingLabel {
-                        Text = "\u2248 " + cars.ToString(System.Globalization.CultureInfo.InvariantCulture) + (cars == 1 ? " bil" : " bilar"),
-                        Center = zone.IsLine ? ZoneGeometry.PointAlongPolyline(zone.Points, 0.5) : ZoneGeometry.LabelPoint(zone.Points),
-                        DigitHeight = LabelDigitHeight,
-                        Color = ZoneColor(ZoneKind.Parking)
-                    });
-                }
-            }
-
-            if (options.ShowCorridors && options.ShowShortestRoutes) {
-                foreach (Corridor corridor in data.Corridors.Where(c => !c.Hidden && !options.HiddenLevels.Contains(c.Level) && c.Points.Length >= 3)) {
-                    TerminalPairRoute shortest = CorridorAnalysis.Shortest(CorridorAnalysis.RoutesForAllPairs(data, corridor, options.MapObstacles));
-                    if (shortest == null || shortest.Route.Points.Length < 2)
-                        continue;
-                    labels.Add(new ZoneDrawingLabel {
-                        Text = RouteLabel(data, corridor, ZoneGeometry.MapMmToMeters(shortest.Route.LengthMm, mapScale) / 1000.0),
-                        Center = ZoneGeometry.PointAlongPolyline(shortest.Route.Points, 0.5),
-                        DigitHeight = LabelDigitHeight,
-                        Color = DifficultyLevelInfo.EdgeColor(corridor.Level)
-                    });
-                }
-            }
-            return labels;
+            return ZoneLabels.Create(data, mapScale, parking, options ?? new ZoneDrawingOptions());
         }
 
-        /// <summary>"2,4 km" or "2,4 km (rikt 3,2–3,6 km)" for the shortest route of a corridor.</summary>
-        public static string RouteLabel(ZoneData data, Corridor corridor, double routeKm)
+        /// <summary>The second line of a corridor's label: "kortast 2,4 km · rikt 3,2–3,6 km". Empty if neither is known.</summary>
+        public static string RouteLabel(ZoneData data, Corridor corridor, double? routeKm)
         {
-            string text = CourseLengths.FormatKm(routeKm);
+            List<string> parts = new List<string>();
+            if (routeKm.HasValue)
+                parts.Add("kortast " + CourseLengths.FormatKm(routeKm.Value));
             (double min, double max)? target = CourseLengths.TargetRangeOfLevel(data, corridor.Level);
             if (target.HasValue)
-                text += " (rikt " + CourseLengths.FormatRange(target.Value) + ")";
-            return text;
+                parts.Add("rikt " + CourseLengths.FormatRange(target.Value));
+            return string.Join(" \u00b7 ", parts);
+        }
+
+        /// <summary>A color mixed with white: fraction 0 gives the color, 1 gives white.</summary>
+        public static uint Tint(uint argb, double fraction)
+        {
+            uint Mix(int shift)
+            {
+                double v = (argb >> shift) & 0xFF;
+                return (uint)Math.Round(v + (255 - v) * fraction) << shift;
+            }
+            return (argb & 0xFF000000) | Mix(16) | Mix(8) | Mix(0);
+        }
+
+        /// <summary>
+        /// A color dark enough to read as thin text on a light map: lighter colors such as yellow
+        /// are darkened, keeping their hue. Dark colors are returned as they are.
+        /// </summary>
+        public static uint ReadableTextColor(uint argb)
+        {
+            double r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+            for (int i = 0; i < 20 && Luminance(r, g, b) > 0.30; ++i) {
+                r *= 0.88; g *= 0.88; b *= 0.88;
+            }
+            return (argb & 0xFF000000) | ((uint)Math.Round(r) << 16) | ((uint)Math.Round(g) << 8) | (uint)Math.Round(b);
+        }
+
+        // Relative luminance (WCAG) of an sRGB color with components 0–255.
+        static double Luminance(double r, double g, double b)
+        {
+            double Lin(double c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Lin(r) + 0.7152 * Lin(g) + 0.0722 * Lin(b);
         }
 
         static void AddZone(List<ZoneDrawingLine> lines, Zone zone)
@@ -189,8 +198,9 @@ namespace PurplePen.Zones
             if (ZoneKindInfo.IsOutOfBounds(zone.Kind))
                 return;
 
+            uint hatchColor = Tint(color, ZoneHatchTint);
             foreach (PointF[] hatch in ZoneGeometry.HatchLines(zone.Points, 135, ZoneHatchSpacing, 0))
-                lines.Add(new ZoneDrawingLine { Points = hatch, Color = color, Width = ZoneHatchWidth });
+                lines.Add(new ZoneDrawingLine { Points = hatch, Color = hatchColor, Width = ZoneHatchWidth });
 
             bool dashedEdge = zone.Kind == ZoneKind.GameRefugeUnmarked;
             lines.Add(new ZoneDrawingLine {
@@ -205,8 +215,9 @@ namespace PurplePen.Zones
             float period = CorridorHatchSlot * DifficultyLevelInfo.HatchSlotCount;
             float offset = CorridorHatchSlot * DifficultyLevelInfo.HatchSlot(corridor.Level);
 
+            uint hatchColor = Tint(color, CorridorHatchTint);
             foreach (PointF[] hatch in ZoneGeometry.HatchLines(corridor.Points, CorridorHatchAngle, period, offset))
-                lines.Add(new ZoneDrawingLine { Points = hatch, Color = color, Width = CorridorHatchWidth });
+                lines.Add(new ZoneDrawingLine { Points = hatch, Color = hatchColor, Width = CorridorHatchWidth });
 
             lines.Add(new ZoneDrawingLine {
                 Points = Closed(corridor.Points), Color = color, Width = CorridorEdgeWidth,
@@ -217,7 +228,7 @@ namespace PurplePen.Zones
         static void AddRoutes(List<ZoneDrawingLine> lines, ZoneData data, Corridor corridor, List<PointF[]> mapObstacles)
         {
             uint color = DifficultyLevelInfo.EdgeColor(corridor.Level);
-            IEnumerable<IReadOnlyList<PointF>> obstacles = mapObstacles.Select(o => (IReadOnlyList<PointF>)o);
+            IEnumerable<IReadOnlyList<PointF>> obstacles = mapObstacles?.Select(o => (IReadOnlyList<PointF>)o);
             foreach (TerminalPairRoute pair in CorridorAnalysis.RoutesForAllPairs(data, corridor, obstacles)) {
                 if (pair.Route.Found && pair.Route.Points.Length >= 2) {
                     lines.Add(new ZoneDrawingLine {

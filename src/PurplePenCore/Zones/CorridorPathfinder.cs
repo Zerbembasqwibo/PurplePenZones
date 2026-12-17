@@ -182,12 +182,27 @@ namespace PurplePen.Zones
         /// Shortest routes for every allowed pair of start and finish of a corridor.
         /// Before courses are laid it is not known which finish a course will use, so all pairs are given.
         /// </summary>
-        /// <param name="extraObstacles">Areas from the map that shall not be entered (ISOM 520).</param>
+        /// <param name="extraObstacles">Areas from the map that shall not be entered (ISOM 520).
+        /// Null means the 520 areas of the map now loaded (ZoneMapObstacles).</param>
         public static List<TerminalPairRoute> RoutesForAllPairs(ZoneData data, Corridor corridor, IEnumerable<IReadOnlyList<PointF>> extraObstacles = null)
         {
             List<IReadOnlyList<PointF>> obstacles = data.OutOfBoundsZones().Select(z => (IReadOnlyList<PointF>)z.Points).ToList();
-            if (extraObstacles != null)
+            if (extraObstacles != null) {
                 obstacles.AddRange(extraObstacles);
+            }
+            else if (corridor.Points.Length >= 3) {
+                // Only the map's areas near the corridor can be in the way.
+                RectangleF bounds = ZoneGeometry.Bounds(corridor.Points);
+                bounds.Inflate(1, 1);
+                obstacles.AddRange(ZoneMapObstacles.Within(ZoneMapObstacles.Current, bounds));
+            }
+
+            // The same routes are asked for several times each time the map is drawn; remember them.
+            string key = CacheKey(data, corridor, obstacles);
+            lock (cache) {
+                if (cache.TryGetValue(key, out List<TerminalPairRoute> cached))
+                    return new List<TerminalPairRoute>(cached);
+            }
 
             CorridorPathfinder finder = new CorridorPathfinder(corridor.Points, obstacles);
             List<TerminalPairRoute> result = new List<TerminalPairRoute>();
@@ -206,7 +221,42 @@ namespace PurplePen.Zones
                     });
                 }
             }
+
+            lock (cache) {
+                if (cache.Count >= MaxCached)
+                    cache.Clear();
+                cache[key] = new List<TerminalPairRoute>(result);
+            }
             return result;
+        }
+
+        const int MaxCached = 64;
+        static readonly Dictionary<string, List<TerminalPairRoute>> cache = new Dictionary<string, List<TerminalPairRoute>>();
+
+        // Everything the routes depend on: the corridor, its starts and finishes and the obstacles.
+        static string CacheKey(ZoneData data, Corridor corridor, List<IReadOnlyList<PointF>> obstacles)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            void Add(IEnumerable<PointF> points)
+            {
+                foreach (PointF p in points)
+                    sb.Append(BitConverter.SingleToInt32Bits(p.X)).Append(',').Append(BitConverter.SingleToInt32Bits(p.Y)).Append(';');
+                sb.Append('|');
+            }
+            Add(corridor.Points);
+            foreach (int id in corridor.StartIds) {
+                CorridorTerminal t = data.FindTerminal(id);
+                sb.Append('s').Append(id);
+                if (t != null) Add(new[] { t.Location });
+            }
+            foreach (int id in corridor.FinishIds) {
+                CorridorTerminal t = data.FindTerminal(id);
+                sb.Append('f').Append(id);
+                if (t != null) Add(new[] { t.Location });
+            }
+            foreach (IReadOnlyList<PointF> o in obstacles)
+                Add(o);
+            return sb.ToString();
         }
 
         /// <summary>The shortest of the routes found, or null if no pair has a route.</summary>
