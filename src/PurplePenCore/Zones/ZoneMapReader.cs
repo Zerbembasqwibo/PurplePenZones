@@ -7,6 +7,8 @@ using PurplePen.MapModel;
 
 namespace PurplePen.Zones
 {
+    // The map's symbols are written out in full: PurplePen has its own Symbol class for
+    // control description symbols.
     public static class ZoneMapReader
     {
         /// <summary>
@@ -20,8 +22,8 @@ namespace PurplePen.Zones
                 Map map = mapDisplay?.ZonesMap;
                 if (map != null) {
                     using (map.Read()) {
-                        foreach (Symbol symbol in map.AllSymbols) {
-                            if (symbol is AreaSymbol area && ZoneMapObstacles.IsOutOfBoundsSymbol(area.Definition?.SymbolId)) {
+                        foreach (PurplePen.MapModel.Symbol symbol in map.AllSymbols) {
+                            if (symbol is PurplePen.MapModel.AreaSymbol area && ZoneMapObstacles.IsOutOfBoundsSymbol(area.Definition?.SymbolId)) {
                                 PointF[] points = area.Path?.MainPath?.FlattenedPoints;
                                 if (points != null && points.Length >= 3)
                                     outlines.Add(points);
