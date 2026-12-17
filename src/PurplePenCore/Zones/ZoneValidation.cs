@@ -71,6 +71,17 @@ namespace PurplePen.Zones
         public List<(int from, int to)> Legs = new List<(int, int)>();
     }
 
+    /// <summary>A problem found when checking a course, with where it is on the map if it has a place.</summary>
+    public class CourseProblem
+    {
+        public string Text = "";
+        public PointF? At;               // a control, the middle of a leg, ...
+        public PointF? LineFrom, LineTo; // a line to mark, e.g. across a narrow passage
+        public bool IsTip;               // a suggestion rather than an error
+
+        public override string ToString() => Text;
+    }
+
     public static class ZoneValidation
     {
         /// <summary>How far outside the target length a course may be before it is reported: 10 %.</summary>
@@ -82,23 +93,29 @@ namespace PurplePen.Zones
         /// </summary>
         /// <param name="mapScale">Scale of the map, for the length of the corridor's shortest route; 0 to skip that check.</param>
         public static List<string> Check(ZoneData data, CheckCourse course, double mapScale = 0)
+            => CheckDetailed(data, course, mapScale).Select(p => p.Text).ToList();
+
+        /// <summary>As Check, with where each problem is, for marking it on the map.</summary>
+        public static List<CourseProblem> CheckDetailed(ZoneData data, CheckCourse course, double mapScale = 0)
         {
-            List<string> problems = new List<string>();
+            List<CourseProblem> problems = new List<CourseProblem>();
+            void Add(string text, PointF? at = null) => problems.Add(new CourseProblem { Text = text, At = at });
+            PointF Middle(CheckControl a, CheckControl b) => new PointF((a.Location.X + b.Location.X) / 2, (a.Location.Y + b.Location.Y) / 2);
 
             // Level of the course, from its classes.
             List<DifficultyLevel> levels = data.LevelsOfCourse(course.CourseId);
             Corridor corridor = null;
             if (levels.Count == 0) {
-                problems.Add("Ingen klass med färg är kopplad till banan, så den kan inte kontrolleras mot stråk.");
+                Add("Ingen klass med färg är kopplad till banan, så den kan inte kontrolleras mot stråk.");
             }
             else if (levels.Count > 1) {
-                problems.Add("Banan har klasser med olika färger: " + string.Join(", ", levels.Select(ZoneInfo.LevelName)) + ".");
+                Add("Banan har klasser med olika färger: " + string.Join(", ", levels.Select(ZoneInfo.LevelName)) + ".");
             }
             else {
                 DifficultyLevel level = levels[0];
                 List<Corridor> candidates = data.CorridorsOfLevel(level).Where(c => c.Points.Length >= 3).ToList();
                 if (candidates.Count == 0) {
-                    problems.Add($"Det finns inget stråk i färgen {ZoneInfo.LevelName(level).ToLower(CultureInfo.GetCultureInfo("sv-SE"))}.");
+                    Add($"Det finns inget stråk i färgen {ZoneInfo.LevelName(level).ToLower(CultureInfo.GetCultureInfo("sv-SE"))}.");
                 }
                 else {
                     // The corridor this course belongs to: the one that holds most of its controls.
@@ -108,7 +125,7 @@ namespace PurplePen.Zones
                     string corridorName = ZoneInfo.ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Corridor, corridor.Id));
                     foreach (CheckControl k in course.Controls) {
                         if (ZoneGeometry.Locate(k.Location, corridor.Points) == PointLocation.Outside)
-                            problems.Add($"{k.Label} ligger utanför stråket {corridorName}.");
+                            Add($"{k.Label} ligger utanför stråket {corridorName}.", k.Location);
                     }
 
                     // Straight legs that leave the corridor although both ends are in it.
@@ -121,17 +138,31 @@ namespace PurplePen.Zones
                             ZoneGeometry.Locate(b.Location, corridor.Points) == PointLocation.Outside)
                             continue;
                         if (ZoneGeometry.SegmentLeavesPolygon(a.Location, b.Location, corridor.Points))
-                            problems.Add($"Sträckan {a.Label}–{b.Label} går rakt utanför stråket {corridorName}. Kontrollera vägvalen.");
+                            Add($"Sträckan {a.Label}–{b.Label} går rakt utanför stråket {corridorName}. Kontrollera vägvalen.", Middle(a, b));
                     }
 
                     // A corridor whose shortest way from start to finish is already longer than the target.
                     (double min, double max)? target = CourseLengths.TargetRangeOfCourse(data, course.CourseId);
+                    List<TerminalPairRoute> routes = CorridorAnalysis.RoutesForAllPairs(data, corridor);
                     if (target.HasValue && mapScale > 0) {
-                        TerminalPairRoute shortest = CorridorAnalysis.Shortest(CorridorAnalysis.RoutesForAllPairs(data, corridor));
+                        TerminalPairRoute shortest = CorridorAnalysis.Shortest(routes);
                         if (shortest != null) {
                             double routeKm = ZoneGeometry.MapMmToMeters(shortest.Route.LengthMm, mapScale) / 1000.0;
                             if (Math.Round(routeKm, 1) > Math.Round(target.Value.max, 1))
-                                problems.Add($"Stråkets kortaste väg från start till mål är {CourseLengths.FormatKm(routeKm)}, längre än riktlängden {CourseLengths.FormatRange(target.Value)}.");
+                                Add($"Stråkets kortaste väg från start till mål är {CourseLengths.FormatKm(routeKm)}, längre än riktlängden {CourseLengths.FormatRange(target.Value)}.");
+                        }
+                    }
+
+                    // Narrow passages where the runners' way goes through the corridor.
+                    if (mapScale > 0) {
+                        double maxWidthMm = CorridorWidth.NarrowMeters * 1000 / mapScale;
+                        IEnumerable<IReadOnlyList<PointF>> ways = routes.Where(r => r.Route.Found).Select(r => (IReadOnlyList<PointF>)r.Route.Points);
+                        foreach (NarrowPassage narrow in CorridorWidth.NarrowPassages(corridor.Points, ways, maxWidthMm)) {
+                            problems.Add(new CourseProblem {
+                                Text = $"Stråket {corridorName} är bara {Math.Round(ZoneGeometry.MapMmToMeters(narrow.WidthMm, mapScale)):0} m brett där vägen passerar " +
+                                       $"(under {CorridorWidth.NarrowMeters:0} m). Det kan bli en flaskhals.",
+                                At = narrow.Middle, LineFrom = narrow.A, LineTo = narrow.B
+                            });
                         }
                     }
                 }
@@ -141,7 +172,7 @@ namespace PurplePen.Zones
             (double min, double max)? targetRange = CourseLengths.TargetRangeOfCourse(data, course.CourseId);
             double? deviation = CourseLengths.Deviation(course.LengthKm, targetRange);
             if (deviation.HasValue && Math.Abs(deviation.Value) > LengthTolerance) {
-                problems.Add($"Banan är {CourseLengths.FormatKm(course.LengthKm.Value)}, riktlängden är {CourseLengths.FormatRange(targetRange.Value)} " +
+                Add($"Banan är {CourseLengths.FormatKm(course.LengthKm.Value)}, riktlängden är {CourseLengths.FormatRange(targetRange.Value)} " +
                              $"({CourseLengths.FormatPercent(deviation.Value)}).");
             }
 
@@ -152,11 +183,11 @@ namespace PurplePen.Zones
                         continue;
                     string zoneName = ZoneInfo.ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Zone, zone.Id));
                     if (ZoneKindInfo.IsOutOfBounds(zone.Kind))
-                        problems.Add($"{k.Label} ligger i förbjudet område ({zoneName}).");
+                        Add($"{k.Label} ligger i förbjudet område ({zoneName}).", k.Location);
                     else if (zone.Kind == ZoneKind.GameRefugeUnmarked)
-                        problems.Add($"{k.Label} ligger i en omarkerad viltzon ({zoneName}).");
+                        Add($"{k.Label} ligger i en omarkerad viltzon ({zoneName}).", k.Location);
                     else if (zone.Kind == ZoneKind.AvoidControls)
-                        problems.Add($"{k.Label} ligger i en zon där kontroller ska undvikas ({zoneName}).");
+                        Add($"{k.Label} ligger i en zon där kontroller ska undvikas ({zoneName}).", k.Location);
                 }
             }
 
@@ -165,7 +196,7 @@ namespace PurplePen.Zones
             if (mapAreas.Count > 0) {
                 foreach (CheckControl k in course.Controls) {
                     if (ZoneMapObstacles.AreaAt(k.Location, mapAreas) != null)
-                        problems.Add($"{k.Label} ligger i ett område som inte får beträdas (520 på kartan).");
+                        Add($"{k.Label} ligger i ett område som inte får beträdas (520 på kartan).", k.Location);
                 }
                 foreach ((int from, int to) in course.Legs) {
                     if (from < 0 || to < 0 || from >= course.Controls.Count || to >= course.Controls.Count)
@@ -173,7 +204,7 @@ namespace PurplePen.Zones
                     CheckControl a = course.Controls[from], b = course.Controls[to];
                     RectangleF legBounds = ZoneGeometry.Bounds(new[] { a.Location, b.Location });
                     if (ZoneMapObstacles.Within(mapAreas, legBounds).Any(area => ZoneGeometry.SegmentEntersPolygon(a.Location, b.Location, area)))
-                        problems.Add($"Sträckan {a.Label}–{b.Label} går rakt genom ett område som inte får beträdas (520 på kartan). Kontrollera vägvalen.");
+                        Add($"Sträckan {a.Label}–{b.Label} går rakt genom ett område som inte får beträdas (520 på kartan). Kontrollera vägvalen.", Middle(a, b));
                 }
             }
 
@@ -187,11 +218,38 @@ namespace PurplePen.Zones
                         continue;
                     string zoneName = ZoneInfo.ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Zone, zone.Id));
                     string what = ZoneKindInfo.IsOutOfBounds(zone.Kind) ? "förbjudet område" : "en omarkerad viltzon";
-                    problems.Add($"Sträckan {a.Label}–{b.Label} går rakt genom {what} ({zoneName}). Kontrollera vägvalen.");
+                    Add($"Sträckan {a.Label}–{b.Label} går rakt genom {what} ({zoneName}). Kontrollera vägvalen.", Middle(a, b));
+                }
+            }
+
+            // Tips: zones where controls should be placed, in this course's corridor, without a control.
+            if (corridor != null) {
+                foreach (Zone zone in data.Zones.Where(z => z.Kind == ZoneKind.PreferControls && !z.IsLine && z.Points.Length >= 3)) {
+                    if (!Overlaps(zone.Points, corridor.Points))
+                        continue;
+                    if (course.Controls.Any(k => ZoneGeometry.Locate(k.Location, zone.Points) != PointLocation.Outside))
+                        continue;
+                    string zoneName = ZoneInfo.ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Zone, zone.Id));
+                    problems.Add(new CourseProblem {
+                        Text = $"Tips: banan har ingen kontroll i zonen där kontroller ska läggas ({zoneName}).",
+                        At = ZoneGeometry.LabelPoint(zone.Points), IsTip = true
+                    });
                 }
             }
 
             return problems;
+        }
+
+        // True if two polygons share some area: a corner of one inside the other, or crossing edges.
+        static bool Overlaps(IReadOnlyList<PointF> a, IReadOnlyList<PointF> b)
+        {
+            if (a.Any(p => ZoneGeometry.Locate(p, b) == PointLocation.Inside) || b.Any(p => ZoneGeometry.Locate(p, a) == PointLocation.Inside))
+                return true;
+            for (int i = 0; i < a.Count; ++i)
+                for (int j = 0; j < b.Count; ++j)
+                    if (ZoneGeometry.SegmentsProperlyIntersect(a[i], a[(i + 1) % a.Count], b[j], b[(j + 1) % b.Count]))
+                        return true;
+            return false;
         }
 
         /// <summary>A report for several courses: a heading per course, then its problems or "Inga problem".</summary>

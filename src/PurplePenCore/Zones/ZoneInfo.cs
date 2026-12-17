@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -18,6 +19,7 @@ namespace PurplePen.Zones
         public static bool ShowCorridors = true;
         public static bool ShowShortestRoutes = true;
         public static bool ShowNames = true;
+        public static bool ShowWarnings = true;
         public static readonly HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         public static ZoneDrawingOptions CreateDrawingOptions()
@@ -27,6 +29,7 @@ namespace PurplePen.Zones
                 ShowCorridors = ShowCorridors,
                 ShowShortestRoutes = ShowShortestRoutes,
                 ShowNames = ShowNames,
+                ShowWarnings = ShowWarnings,
             };
             options.HiddenLevels.UnionWith(HiddenLevels);
             return options;
@@ -191,6 +194,14 @@ namespace PurplePen.Zones
                     (double min, double max)? target = CourseLengths.TargetRangeOfLevel(data, c.Level);
                     if (target.HasValue)
                         sb.AppendLine($"Riktlängd för klasser i {LevelName(c.Level).ToLower(swedish)}: {CourseLengths.FormatRange(target.Value)}");
+                    if (mapScale > 0) {
+                        List<IReadOnlyList<PointF>> ways = routes.Where(r => r.Route.Found).Select(r => (IReadOnlyList<PointF>)r.Route.Points).ToList();
+                        NarrowPassage narrowest = ways.Count > 0 ? CorridorWidth.Narrowest(c.Points, ways) : null;
+                        if (narrowest != null) {
+                            double meters = ZoneGeometry.MapMmToMeters(narrowest.WidthMm, mapScale);
+                            sb.AppendLine($"Smalast där vägen passerar: {Math.Round(meters):0} m" + (meters < CorridorWidth.NarrowMeters ? " (smalt)" : ""));
+                        }
+                    }
                     break;
                 }
                 case ZoneObjectKind.Terminal: {

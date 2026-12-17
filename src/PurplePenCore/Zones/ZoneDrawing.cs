@@ -46,6 +46,7 @@ namespace PurplePen.Zones
         public bool ShowCorridors = true;
         public bool ShowShortestRoutes = true;
         public bool ShowNames = true;       // names of zones and corridors, and the corridors' lengths
+        public bool ShowWarnings = true;    // problems of the shown course, marked on the map
         public HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         /// <summary>
@@ -148,6 +149,34 @@ namespace PurplePen.Zones
             if (target.HasValue)
                 parts.Add("rikt " + CourseLengths.FormatRange(target.Value));
             return string.Join(" \u00b7 ", parts);
+        }
+
+        public const uint WarningColor = 0xFFE00000;
+        public const uint TipColor = 0xFF1F6FD0;
+        const float WarningRadius = 4.5F, WarningWidth = 0.35F;
+
+        /// <summary>
+        /// Marks for the problems of a course: a red ring where a problem is (a control, the middle
+        /// of a leg), a red line across a narrow passage, and a blue dashed ring for tips.
+        /// Problems without a place get no mark.
+        /// </summary>
+        public static List<ZoneDrawingLine> CreateWarningLines(IEnumerable<CourseProblem> problems)
+        {
+            List<ZoneDrawingLine> lines = new List<ZoneDrawingLine>();
+            HashSet<(float, float, bool)> marked = new HashSet<(float, float, bool)>();
+            foreach (CourseProblem problem in problems) {
+                uint color = problem.IsTip ? TipColor : WarningColor;
+                if (problem.LineFrom.HasValue && problem.LineTo.HasValue)
+                    lines.Add(new ZoneDrawingLine { Points = new[] { problem.LineFrom.Value, problem.LineTo.Value }, Color = color, Width = WarningWidth + 0.1F });
+                // One ring per place, even when a control has several problems.
+                if (problem.At.HasValue && marked.Add((problem.At.Value.X, problem.At.Value.Y, problem.IsTip))) {
+                    lines.Add(new ZoneDrawingLine {
+                        Points = Circle(problem.At.Value, WarningRadius), Color = color, Width = WarningWidth,
+                        Dashed = problem.IsTip, DashLength = 1.2F, GapLength = 0.6F
+                    });
+                }
+            }
+            return lines;
         }
 
         /// <summary>A color mixed with white: fraction 0 gives the color, 1 gives white.</summary>

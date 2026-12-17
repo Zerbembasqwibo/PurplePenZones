@@ -658,7 +658,8 @@ namespace PurplePen
             }
 
             // Zones and corridors (PurplePenZones fork): on screen only, and they can't be selected.
-            PurplePen.Zones.ZoneFormatter.AddToLayout(eventDB, activeCourse, appearance, CourseLayer.AllControls);
+            PurplePen.Zones.ZoneFormatter.AddToLayout(eventDB, activeCourse, appearance, CourseLayer.AllControls, null,
+                activeCourseDesignator.IsAllControls ? 0 : activeCourseDesignator.CourseId.id);
         }
 
         // extraCourseIndex indicates the color/layer.

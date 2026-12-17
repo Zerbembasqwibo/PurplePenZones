@@ -1,0 +1,132 @@
+<!--
+    ZoneTapeListDialog.axaml (PurplePenZones fork)
+    Tape list: meters of tape per taped zone, rows entered by hand (finish funnel and so on)
+    and the total per kind of tape. Data comes from ZoneTapeListDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:resx="using:AvPurplePen"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="760" d:DesignHeight="680"
+        x:Class="AvPurplePen.Views.ZoneTapeListDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneTapeListDialogViewModel"
+        Title="Materiallista snitsel"
+        Icon="/Assets/transparent.ico"
+        Width="760"
+        Height="680"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBox.error">
+            <Setter Property="BorderBrush" Value="#C00000"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="12">
+
+        <!-- Buttons (lower right) -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left" Content="Kopiera listan som text" Click="CopyButton_Click"/>
+            <UniformGrid HorizontalAlignment="Right" Rows="1" ColumnSpacing="8">
+                <Button Content="{resx:Localize OKButton}" MinWidth="85" HorizontalContentAlignment="Center"
+                        IsDefault="True" IsEnabled="{Binding CanApply}" Click="OkButton_Click"/>
+                <Button Content="{resx:Localize CancelButton}" MinWidth="85" HorizontalContentAlignment="Center"
+                        IsCancel="True" Click="CancelButton_Click"/>
+            </UniformGrid>
+        </DockPanel>
+
+        <ScrollViewer>
+            <StackPanel>
+
+                <TextBlock Classes="heading" Margin="0,0,0,4" Text="Snitslade zoner (hela omkretsen)"/>
+                <TextBlock IsVisible="{Binding HasNoTapedZones}" Opacity="0.8"
+                           Text="Inga zoner är snitslade. Viltzoner som är snitslade, hela eller glest, räknas här."/>
+                <Grid ColumnDefinitions="*,8,120,8,140,8,90">
+                    <TextBlock Grid.Column="0" Text="Zon" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Snitsling" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="4" Text="Snitsel" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="6" Text="Meter" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding ZoneRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneTapeZoneRow">
+                            <Grid ColumnDefinitions="*,8,120,8,140,8,90" Height="26">
+                                <TextBlock Grid.Column="0" Classes="cell" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Kind}"/>
+                                <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Tape}"/>
+                                <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Meters}" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Classes="heading" Text="Inmatat för hand (t.ex. spurtfålla, snitsling till start)"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                    <Button Content="Lägg till spurtfålla" Command="{Binding AddFinishFunnelCommand}"/>
+                    <Button Content="Lägg till rad" Command="{Binding AddManualRowCommand}"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,8,140,8,90,8,80">
+                    <TextBlock Grid.Column="0" Text="Beskrivning" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Snitsel" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="4" Text="Meter" FontWeight="SemiBold"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding ManualRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneTapeManualRow">
+                            <Grid ColumnDefinitions="*,8,140,8,90,8,80" Height="32" Margin="0,0,0,4">
+                                <TextBox Grid.Column="0" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0"
+                                         Text="{Binding Description, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="2" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0"
+                                         Text="{Binding TapeType, Mode=TwoWay}" PlaceholderText="t.ex. blå/gul"/>
+                                <TextBox Grid.Column="4" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0"
+                                         Text="{Binding MetersText, Mode=TwoWay}" Classes.error="{Binding MetersInvalid}"/>
+                                <Button Grid.Column="6" Content="Ta bort" Command="{Binding RemoveCommand}"
+                                        Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Classes="heading" Text="Summa per snitsel"/>
+                <Grid ColumnDefinitions="*,8,90,8,90,8,90,8,100">
+                    <TextBlock Grid.Column="0" Text="Snitsel" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Zoner" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="4" Text="Inmatat" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="6" Text="Totalt" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="8" Text="Att beställa" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding SummaryRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneTapeSummaryRow">
+                            <Grid ColumnDefinitions="*,8,90,8,90,8,90,8,100" Height="26">
+                                <TextBlock Grid.Column="0" Classes="cell" Text="{Binding Tape}"/>
+                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding FromZones}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Entered}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Total}" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Column="8" Classes="cell" Text="{Binding ToOrder}" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding MarginText}" Opacity="0.8" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -54,6 +54,8 @@ namespace PurplePen.Zones
         public string Description = "";
         public string TapeType = "";
         public double Meters;
+
+        public ManualTapeItem Clone() => (ManualTapeItem)MemberwiseClone();
     }
 
     public class TapeListLine
@@ -95,5 +97,59 @@ namespace PurplePen.Zones
 
             return lines.Values.OrderBy(l => l.TapeType, StringComparer.CurrentCulture).ToList();
         }
+
+        /// <summary>Extra to order on top of the computed length, for knots, trees and mistakes: 10 %.</summary>
+        public const double OrderMargin = 0.10;
+
+        /// <summary>The length to order: the total plus the margin, rounded up to whole 50 m.</summary>
+        public static double MetersToOrder(double totalMeters)
+            => totalMeters <= 0 ? 0 : Math.Ceiling(totalMeters * (1 + OrderMargin) / 50) * 50;
+
+        /// <summary>The taped zones with their boundary length in meters, in the order they were drawn.</summary>
+        public static List<(Zone zone, double meters)> PerZone(ZoneData data, double mapScale)
+        {
+            return data.Zones.Where(z => !z.IsLine && ZoneKindInfo.IsTaped(z.Kind) && z.Points.Length >= 3)
+                       .Select(z => (z, ZoneGeometry.MapMmToMeters(ZoneGeometry.Perimeter(z.Points), mapScale)))
+                       .ToList();
+        }
+
+        /// <summary>The whole list as text, to copy into a mail or a document.</summary>
+        public static string Report(ZoneData data, double mapScale, IEnumerable<ManualTapeItem> manualItems, string eventTitle = null)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            sb.AppendLine("Materiallista snitsel" + (string.IsNullOrWhiteSpace(eventTitle) ? "" : " \u2013 " + eventTitle.Trim()));
+            sb.AppendLine();
+
+            List<(Zone zone, double meters)> zones = PerZone(data, mapScale);
+            sb.AppendLine("Zoner:");
+            if (zones.Count == 0)
+                sb.AppendLine("  (inga snitslade zoner)");
+            foreach ((Zone zone, double meters) in zones) {
+                string name = ZoneInfo.ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Zone, zone.Id));
+                string intermittent = zone.Kind == ZoneKind.GameRefugeTapedIntermittent ? " (glest snitslad, hela omkretsen räknad)" : "";
+                sb.AppendLine($"  {name}: {ZoneInfo.FormatMeters(meters)}{TapeText(zone.TapeType)}{intermittent}");
+            }
+
+            List<ManualTapeItem> manual = (manualItems ?? Enumerable.Empty<ManualTapeItem>()).Where(m => m.Meters > 0).ToList();
+            if (manual.Count > 0) {
+                sb.AppendLine();
+                sb.AppendLine("Inmatat:");
+                foreach (ManualTapeItem item in manual)
+                    sb.AppendLine($"  {(string.IsNullOrWhiteSpace(item.Description) ? "(utan beskrivning)" : item.Description.Trim())}: {ZoneInfo.FormatMeters(item.Meters)}{TapeText(item.TapeType)}");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine($"Summa per snitsel (att beställa: +{OrderMargin * 100:0} %, uppåt till hela 50 m):");
+            List<TapeListLine> lines = Compute(data, mapScale, manual);
+            if (lines.Count == 0)
+                sb.AppendLine("  (ingen snitsel)");
+            foreach (TapeListLine line in lines) {
+                string type = string.IsNullOrWhiteSpace(line.TapeType) ? "Ej angiven snitsel" : line.TapeType;
+                sb.AppendLine($"  {type}: {ZoneInfo.FormatMeters(line.TotalMeters)} \u2013 beställ {ZoneInfo.FormatMeters(MetersToOrder(line.TotalMeters))}");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        static string TapeText(string tapeType) => string.IsNullOrWhiteSpace(tapeType) ? "" : ", " + tapeType.Trim();
     }
 }

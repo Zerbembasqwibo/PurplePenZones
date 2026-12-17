@@ -64,7 +64,8 @@ namespace PurplePen.Zones
         /// Adds the zones and corridors of an event to a layout, with labels such as the number
         /// of cars at each parking.
         /// </summary>
-        public static void AddToLayout(EventDB eventDB, CourseLayout layout, CourseAppearance appearance, CourseLayer layer, ZoneDrawingOptions options = null)
+        /// <param name="courseIdForWarnings">The course shown, whose problems are marked on the map; 0 for none (all controls).</param>
+        public static void AddToLayout(EventDB eventDB, CourseLayout layout, CourseAppearance appearance, CourseLayer layer, ZoneDrawingOptions options = null, int courseIdForWarnings = 0)
         {
             ZoneData data = eventDB.Zones?.Data;
             if (data == null || data.IsEmpty)
@@ -74,8 +75,22 @@ namespace PurplePen.Zones
             AddToLayout(data, layout, appearance, layer, options);
 
             Dictionary<uint, SpecialColor> colors = new Dictionary<uint, SpecialColor>();
-            foreach (ZoneDrawingLabel label in ZoneDrawing.CreateLabels(data, eventDB.GetEvent().mapScale, new ParkingSettings(), options))
+            double mapScale = eventDB.GetEvent().mapScale;
+            foreach (ZoneDrawingLabel label in ZoneDrawing.CreateLabels(data, mapScale, new ParkingSettings(), options))
                 AddText(layout, layer, label.Text, label.Center, label.DigitHeight, ColorFor(colors, label.Color), label.Bold, label.HaloWidth);
+
+            // The shown course's problems, marked where they are.
+            if (options.ShowWarnings && courseIdForWarnings != 0) {
+                List<CourseProblem> problems;
+                try {
+                    CheckCourse course = ZoneCourseReader.Read(eventDB, new Id<Course>(courseIdForWarnings));
+                    problems = ZoneValidation.CheckDetailed(data, course, mapScale);
+                }
+                catch (System.Exception) {
+                    problems = new List<CourseProblem>();   // e.g. a course just deleted
+                }
+                AddLines(ZoneDrawing.CreateWarningLines(problems), colors, layout, appearance, layer);
+            }
         }
 
         /// <summary>Adds a text centered on a point, that can't be clicked.</summary>
@@ -108,9 +123,12 @@ namespace PurplePen.Zones
                 return;
 
             options = options ?? ZoneViewSettings.CreateDrawingOptions();
-            Dictionary<uint, SpecialColor> colors = new Dictionary<uint, SpecialColor>();
+            AddLines(ZoneDrawing.Create(data, options), new Dictionary<uint, SpecialColor>(), layout, appearance, layer);
+        }
 
-            foreach (ZoneDrawingLine line in ZoneDrawing.Create(data, options)) {
+        static void AddLines(IEnumerable<ZoneDrawingLine> lines, Dictionary<uint, SpecialColor> colors, CourseLayout layout, CourseAppearance appearance, CourseLayer layer)
+        {
+            foreach (ZoneDrawingLine line in lines) {
                 if (line.Points.Length < 2)
                     continue;
 

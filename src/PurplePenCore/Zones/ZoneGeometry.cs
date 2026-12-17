@@ -237,6 +237,42 @@ namespace PurplePen.Zones
             return Locate(b, polygon) == PointLocation.Outside;
         }
 
+        /// <summary>The nearest pair of points on two segments, one on each.</summary>
+        public static (PointF, PointF) ClosestPoints(PointF a1, PointF a2, PointF b1, PointF b2)
+        {
+            if (SegmentsIntersect(a1, a2, b1, b2)) {
+                // Meeting segments: the meeting point, found as the nearest end or crossing.
+                foreach (PointF p in new[] { a1, a2 }) if (IsOnSegment(p, b1, b2)) return (p, p);
+                foreach (PointF p in new[] { b1, b2 }) if (IsOnSegment(p, a1, a2)) return (p, p);
+                double dx = (double)a2.X - a1.X, dy = (double)a2.Y - a1.Y, ex = (double)b2.X - b1.X, ey = (double)b2.Y - b1.Y;
+                double t = (((double)b1.X - a1.X) * ey - ((double)b1.Y - a1.Y) * ex) / (dx * ey - dy * ex);
+                PointF x = new PointF((float)(a1.X + t * dx), (float)(a1.Y + t * dy));
+                return (x, x);
+            }
+            // Otherwise the nearest pair always includes an end of one of the segments.
+            (PointF, PointF) best = (a1, NearestOnSegment(a1, b1, b2));
+            double bestDistance = Distance(best.Item1, best.Item2);
+            void Try(PointF p, PointF q)
+            {
+                double d = Distance(p, q);
+                if (d < bestDistance) { bestDistance = d; best = (p, q); }
+            }
+            Try(a2, NearestOnSegment(a2, b1, b2));
+            Try(NearestOnSegment(b1, a1, a2), b1);
+            Try(NearestOnSegment(b2, a1, a2), b2);
+            return best;
+        }
+
+        /// <summary>The point of a segment nearest to p.</summary>
+        public static PointF NearestOnSegment(PointF p, PointF a, PointF b)
+        {
+            double dx = (double)b.X - a.X, dy = (double)b.Y - a.Y, len2 = dx * dx + dy * dy;
+            if (len2 == 0)
+                return a;
+            double t = Math.Max(0, Math.Min(1, (((double)p.X - a.X) * dx + ((double)p.Y - a.Y) * dy) / len2));
+            return new PointF((float)(a.X + t * dx), (float)(a.Y + t * dy));
+        }
+
         /// <summary>Bounding rectangle of some points.</summary>
         public static RectangleF Bounds(IReadOnlyList<PointF> points)
         {

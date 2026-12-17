@@ -92,6 +92,14 @@ namespace PurplePen.Zones
                 writer.WriteEndElement();
             }
 
+            foreach (ManualTapeItem item in data.ManualTape) {
+                writer.WriteStartElement("manual-tape");
+                writer.WriteAttributeString("description", item.Description ?? "");
+                writer.WriteAttributeString("tape", item.TapeType ?? "");
+                writer.WriteAttributeString("meters", XmlConvert.ToString(item.Meters));
+                writer.WriteEndElement();
+            }
+
             if (!data.KmTime.IsDefault) {
                 writer.WriteStartElement("km-time");
                 writer.WriteAttributeString("reference-class", data.KmTime.ReferenceClass ?? KmTimeSettings.DefaultReferenceClass);
@@ -141,6 +149,7 @@ namespace PurplePen.Zones
                     case "corridor": ReadCorridor(reader, data); break;
                     case "class": ReadClass(reader, data); break;
                     case "km-time": ReadKmTime(reader, data); break;
+                    case "manual-tape": ReadManualTape(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -228,6 +237,19 @@ namespace PurplePen.Zones
             reader.Skip();
             if (known)
                 data.Classes.Add(c);
+        }
+
+        static void ReadManualTape(XmlReader reader, ZoneData data)
+        {
+            ManualTapeItem item = new ManualTapeItem {
+                Description = reader.GetAttribute("description") ?? "",
+                TapeType = reader.GetAttribute("tape") ?? "",
+            };
+            string meters = reader.GetAttribute("meters");
+            if (meters != null && double.TryParse(meters, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double m) && m >= 0)
+                item.Meters = m;
+            reader.Skip();
+            data.ManualTape.Add(item);
         }
 
         static void ReadKmTime(XmlReader reader, ZoneData data)

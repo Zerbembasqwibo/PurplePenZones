@@ -426,6 +426,8 @@
                                     ToggleType="CheckBox" IsChecked="{Binding ShowShortestRoutesChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa namn och längder" Command="{Binding ToggleShowZoneNamesCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ShowZoneNamesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa varningar på kartan" Command="{Binding ToggleShowZoneWarningsCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowZoneWarningsChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa stråk i färgen">
                         <NativeMenu>
                             <NativeMenuItem Header="Grön" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="green"
@@ -449,6 +451,7 @@
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Klasser och färger…" Command="{Binding EditZoneClassesCommand}"/>
                     <NativeMenuItem Header="Banlängder från km-tid…" Command="{Binding EditCourseLengthsCommand}"/>
+                    <NativeMenuItem Header="Materiallista snitsel…" Command="{Binding ShowTapeListCommand}"/>
                     <NativeMenuItem Header="Kontrollera banor mot stråk…" Command="{Binding CheckCoursesAgainstCorridorsCommand}"/>
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Skapa planeringskarta (PDF)…" Command="{Binding CreatePlanningMapPdfCommand}"/>

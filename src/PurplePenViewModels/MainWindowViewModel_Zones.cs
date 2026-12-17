@@ -98,6 +98,7 @@ namespace PurplePen.ViewModels
         [ObservableProperty] bool showCorridorsChecked = true;
         [ObservableProperty] bool showShortestRoutesChecked = true;
         [ObservableProperty] bool showZoneNamesChecked = true;
+        [ObservableProperty] bool showZoneWarningsChecked = true;
         [ObservableProperty] bool showGreenCorridorsChecked = true;
         [ObservableProperty] bool showWhiteCorridorsChecked = true;
         [ObservableProperty] bool showYellowCorridorsChecked = true;
@@ -136,6 +137,14 @@ namespace PurplePen.ViewModels
         {
             ZoneViewSettings.ShowNames = !ZoneViewSettings.ShowNames;
             ShowZoneNamesChecked = ZoneViewSettings.ShowNames;
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleShowZoneWarnings()
+        {
+            ZoneViewSettings.ShowWarnings = !ZoneViewSettings.ShowWarnings;
+            ShowZoneWarningsChecked = ZoneViewSettings.ShowWarnings;
             RedrawZones();
         }
 
@@ -278,6 +287,28 @@ namespace PurplePen.ViewModels
             }
             finally {
                 undoMgr.EndCommand(7107);
+            }
+            controller.ForceChangeUpdate(true);
+        }
+
+        /// <summary>Meters of tape per taped zone, rows entered by hand, and what to order.</summary>
+        [RelayCommand]
+        private async Task ShowTapeList()
+        {
+            if (controller == null) { return; }
+
+            EventDB eventDB = controller.GetEventDB();
+            Event ev = eventDB.GetEvent();
+            ZoneTapeListDialogViewModel vm = ZoneTapeListDialogViewModel.Create(eventDB.Zones.Data, ev.mapScale, ev.title);
+            if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7108, "Ändra materiallista");
+            try {
+                vm.ApplyTo(eventDB.Zones);
+            }
+            finally {
+                undoMgr.EndCommand(7108);
             }
             controller.ForceChangeUpdate(true);
         }
