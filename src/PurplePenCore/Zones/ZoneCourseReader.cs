@@ -21,7 +21,7 @@ namespace PurplePen.Zones
         {
             Course course = eventDB.GetCourse(courseId);
             CourseDesignator designator = new CourseDesignator(courseId);
-            CheckCourse result = new CheckCourse { CourseId = courseId.id, Name = course.name };
+            CheckCourse result = new CheckCourse { CourseId = courseId.id, Name = course.name, LengthKm = LengthKm(eventDB, courseId) };
 
             Dictionary<Id<CourseControl>, int> index = new Dictionary<Id<CourseControl>, int>();
             foreach (Id<CourseControl> courseControlId in QueryEvent.EnumCourseControlIds(eventDB, designator)) {
@@ -38,6 +38,22 @@ namespace PurplePen.Zones
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The course's length in km as PurplePen shows it (a length typed in the course's properties
+        /// wins), or null if it has none, as for score courses.
+        /// </summary>
+        public static double? LengthKm(EventDB eventDB, Id<Course> courseId)
+        {
+            try {
+                CourseView view = CourseView.CreateViewingCourseView(eventDB, new CourseDesignator(courseId));
+                float meters = view.MaxTotalLength;
+                return meters > 0 ? meters / 1000.0 : (double?)null;
+            }
+            catch (System.Exception) {
+                return null;   // a broken course shouldn't stop the check of the others
+            }
         }
 
         static string Label(ControlPoint control)

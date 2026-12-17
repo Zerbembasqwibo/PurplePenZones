@@ -186,6 +186,9 @@ namespace PurplePen.Zones
                         foreach (TerminalPairRoute pair in routes)
                             sb.AppendLine("  " + RouteText(data, pair, mapScale));
                     }
+                    (double min, double max)? target = CourseLengths.TargetRangeOfLevel(data, c.Level);
+                    if (target.HasValue)
+                        sb.AppendLine($"Riktlängd för klasser i {LevelName(c.Level).ToLower(swedish)}: {CourseLengths.FormatRange(target.Value)}");
                     break;
                 }
                 case ZoneObjectKind.Terminal: {

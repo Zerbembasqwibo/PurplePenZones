@@ -121,28 +121,55 @@ namespace PurplePen.Zones
         const float LabelDigitHeight = 2.0F;
 
         /// <summary>
-        /// Texts to show on the map: the estimated number of cars at each parking zone, so it
-        /// can be read without clicking. No labels without a map scale.
+        /// Texts to show on the map, so they can be read without clicking: the estimated number of
+        /// cars at each parking zone, and the length of each corridor's shortest route with the
+        /// target length of the classes in its color. No labels without a map scale.
         /// </summary>
         public static List<ZoneDrawingLabel> CreateLabels(ZoneData data, double mapScale, ParkingSettings parking, ZoneDrawingOptions options = null)
         {
             options = options ?? new ZoneDrawingOptions();
             List<ZoneDrawingLabel> labels = new List<ZoneDrawingLabel>();
-            if (!options.ShowZones || mapScale <= 0)
+            if (mapScale <= 0)
                 return labels;
 
-            foreach (Zone zone in data.Zones) {
-                if (zone.Kind != ZoneKind.Parking || zone.Points.Length < (zone.IsLine ? 2 : 3))
-                    continue;
-                int cars = ParkingEstimate.EstimateCars(zone, mapScale, parking);
-                labels.Add(new ZoneDrawingLabel {
-                    Text = "\u2248 " + cars.ToString(System.Globalization.CultureInfo.InvariantCulture) + (cars == 1 ? " bil" : " bilar"),
-                    Center = zone.IsLine ? ZoneGeometry.PointAlongPolyline(zone.Points, 0.5) : ZoneGeometry.LabelPoint(zone.Points),
-                    DigitHeight = LabelDigitHeight,
-                    Color = ZoneColor(ZoneKind.Parking)
-                });
+            if (options.ShowZones) {
+                foreach (Zone zone in data.Zones) {
+                    if (zone.Kind != ZoneKind.Parking || zone.Points.Length < (zone.IsLine ? 2 : 3))
+                        continue;
+                    int cars = ParkingEstimate.EstimateCars(zone, mapScale, parking);
+                    labels.Add(new ZoneDrawingLabel {
+                        Text = "\u2248 " + cars.ToString(System.Globalization.CultureInfo.InvariantCulture) + (cars == 1 ? " bil" : " bilar"),
+                        Center = zone.IsLine ? ZoneGeometry.PointAlongPolyline(zone.Points, 0.5) : ZoneGeometry.LabelPoint(zone.Points),
+                        DigitHeight = LabelDigitHeight,
+                        Color = ZoneColor(ZoneKind.Parking)
+                    });
+                }
+            }
+
+            if (options.ShowCorridors && options.ShowShortestRoutes) {
+                foreach (Corridor corridor in data.Corridors.Where(c => !c.Hidden && !options.HiddenLevels.Contains(c.Level) && c.Points.Length >= 3)) {
+                    TerminalPairRoute shortest = CorridorAnalysis.Shortest(CorridorAnalysis.RoutesForAllPairs(data, corridor, options.MapObstacles));
+                    if (shortest == null || shortest.Route.Points.Length < 2)
+                        continue;
+                    labels.Add(new ZoneDrawingLabel {
+                        Text = RouteLabel(data, corridor, ZoneGeometry.MapMmToMeters(shortest.Route.LengthMm, mapScale) / 1000.0),
+                        Center = ZoneGeometry.PointAlongPolyline(shortest.Route.Points, 0.5),
+                        DigitHeight = LabelDigitHeight,
+                        Color = DifficultyLevelInfo.EdgeColor(corridor.Level)
+                    });
+                }
             }
             return labels;
+        }
+
+        /// <summary>"2,4 km" or "2,4 km (rikt 3,2–3,6 km)" for the shortest route of a corridor.</summary>
+        public static string RouteLabel(ZoneData data, Corridor corridor, double routeKm)
+        {
+            string text = CourseLengths.FormatKm(routeKm);
+            (double min, double max)? target = CourseLengths.TargetRangeOfLevel(data, corridor.Level);
+            if (target.HasValue)
+                text += " (rikt " + CourseLengths.FormatRange(target.Value) + ")";
+            return text;
         }
 
         static void AddZone(List<ZoneDrawingLine> lines, Zone zone)

@@ -1,0 +1,118 @@
+<!--
+    ZoneCourseLengthsDialog.axaml (PurplePenZones fork)
+    Target course lengths from km-times: the km-time of one class on this map, middle or long
+    distance, and per class its km-time, winning time and target length against its course.
+    Data comes from ZoneCourseLengthsDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:resx="using:AvPurplePen"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="900" d:DesignHeight="600"
+        x:Class="AvPurplePen.Views.ZoneCourseLengthsDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneCourseLengthsDialogViewModel"
+        Title="Banlängder från km-tid"
+        Icon="/Assets/transparent.ico"
+        Width="900"
+        Height="600"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="#C00000"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBox.error">
+            <Setter Property="BorderBrush" Value="#C00000"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="12">
+
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Banlängd = segrartid ÷ km-tid. Ange km-tiden för en klass i den här terrängen, så skalas alla klasser i samma proportion. Klasser utan km-tid i tabellen (ungdom, öppna klasser, 80+) kan få en egen riktlängd."/>
+
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+            <ComboBox Width="150" Height="32" VerticalAlignment="Center"
+                      ItemsSource="{Binding DistanceChoices}" SelectedIndex="{Binding DistanceIndex, Mode=TwoWay}"/>
+            <TextBlock Text="Km-tid för" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <ComboBox Width="90" Height="32" VerticalAlignment="Center"
+                      ItemsSource="{Binding ReferenceClassChoices}" SelectedIndex="{Binding ReferenceClassIndex, Mode=TwoWay}"/>
+            <TextBox Width="80" Height="32" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                     Text="{Binding ReferenceKmTimeText, Mode=TwoWay}"
+                     Classes.error="{Binding ReferenceKmTimeInvalid}"/>
+            <TextBlock Text="min/km  (t.ex. 6,40 eller 6:24)" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding TerrainText}" TextWrapping="Wrap" Margin="0,4,0,10" Opacity="0.8"/>
+
+        <!-- OK / Cancel buttons (lower right) -->
+        <UniformGrid DockPanel.Dock="Bottom"
+                     HorizontalAlignment="Right"
+                     Rows="1"
+                     ColumnSpacing="8"
+                     Margin="0,12,0,0">
+            <Button Content="{resx:Localize OKButton}"
+                    MinWidth="85"
+                    HorizontalContentAlignment="Center"
+                    IsDefault="True"
+                    IsEnabled="{Binding CanApply}"
+                    Click="OkButton_Click"/>
+            <Button Content="{resx:Localize CancelButton}"
+                    MinWidth="85"
+                    HorizontalContentAlignment="Center"
+                    IsCancel="True"
+                    Click="CancelButton_Click"/>
+        </UniformGrid>
+
+        <TextBlock DockPanel.Dock="Top" IsVisible="{Binding HasNoClasses}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Det finns inga klasser än. Lägg in dem under Zoner och stråk › Klasser och färger…, så visas riktlängden per klass här."/>
+
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,8,80,8,*,8,70,8,80,8,80,8,90,8,80,8,70" Margin="0,0,0,4">
+            <TextBlock Grid.Column="0" Text="Klass" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="2" Text="Färg" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="4" Text="Bana" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="6" Text="Km-tid" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="8" Text="Segrartid" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="10" Text="Riktlängd" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="12" Text="Egen riktl. (km)" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="14" Text="Banans längd" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="16" Text="Avvikelse" FontWeight="SemiBold"/>
+        </Grid>
+
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ZoneCourseLengthRow">
+                        <Grid ColumnDefinitions="*,8,80,8,*,8,70,8,80,8,80,8,90,8,80,8,70" Height="32" Margin="0,0,0,4">
+                            <TextBlock Grid.Column="0" Classes="cell" Text="{Binding ClassName}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding LevelName}"/>
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding CourseName}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="6" Classes="cell" Text="{Binding KmTimeText}"/>
+                            <TextBlock Grid.Column="8" Classes="cell" Text="{Binding WinningTimeText}"/>
+                            <TextBlock Grid.Column="10" Classes="cell" Text="{Binding TargetText}"/>
+                            <TextBox Grid.Column="12" Height="32" MinHeight="32" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="8,0"
+                                     Text="{Binding OwnTargetText, Mode=TwoWay}"
+                                     Classes.error="{Binding OwnTargetInvalid}"/>
+                            <TextBlock Grid.Column="14" Classes="cell" Text="{Binding CourseLengthText}"/>
+                            <TextBlock Grid.Column="16" Classes="cell" Text="{Binding DeviationText}"
+                                       Classes.warning="{Binding IsOutsideTolerance}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+    </DockPanel>
+</Window>

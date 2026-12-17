@@ -248,6 +248,31 @@ namespace PurplePen.ViewModels
             controller.ForceChangeUpdate(true);
         }
 
+        /// <summary>Target course lengths from km-times, per class, against the length of its course.</summary>
+        [RelayCommand]
+        private async Task EditCourseLengths()
+        {
+            if (controller == null) { return; }
+
+            EventDB eventDB = controller.GetEventDB();
+            List<(int, string, double?)> courses = new List<(int, string, double?)>();
+            foreach (Id<Course> courseId in QueryEvent.SortedCourseIds(eventDB, true))
+                courses.Add((courseId.id, eventDB.GetCourse(courseId).name, ZoneCourseReader.LengthKm(eventDB, courseId)));
+
+            ZoneCourseLengthsDialogViewModel vm = ZoneCourseLengthsDialogViewModel.Create(eventDB.Zones.Data, courses);
+            if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7107, "Ändra km-tid och riktlängder");
+            try {
+                vm.ApplyTo(eventDB.Zones);
+            }
+            finally {
+                undoMgr.EndCommand(7107);
+            }
+            controller.ForceChangeUpdate(true);
+        }
+
         /// <summary>Checks every course against the corridor of its color and against the zones.</summary>
         [RelayCommand]
         private async Task CheckCoursesAgainstCorridors()
@@ -255,7 +280,7 @@ namespace PurplePen.ViewModels
             if (controller == null) { return; }
 
             EventDB eventDB = controller.GetEventDB();
-            string text = ZoneValidation.Report(eventDB.Zones.Data, ZoneCourseReader.ReadAll(eventDB));
+            string text = ZoneValidation.Report(eventDB.Zones.Data, ZoneCourseReader.ReadAll(eventDB), eventDB.GetEvent().mapScale);
             await Services.DialogService.ShowDialogAsync(new ZoneReportDialogViewModel {
                 Title = "Kontroll av banor mot stråk",
                 Text = text,

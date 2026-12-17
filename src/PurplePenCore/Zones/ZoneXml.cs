@@ -87,6 +87,16 @@ namespace PurplePen.Zones
                 writer.WriteAttributeString("level", DifficultyLevelInfo.ToFileText(c.Level));
                 if (c.CourseId != 0)
                     writer.WriteAttributeString("course", XmlConvert.ToString(c.CourseId));
+                if (c.TargetKm.HasValue)
+                    writer.WriteAttributeString("target-km", XmlConvert.ToString(c.TargetKm.Value));
+                writer.WriteEndElement();
+            }
+
+            if (!data.KmTime.IsDefault) {
+                writer.WriteStartElement("km-time");
+                writer.WriteAttributeString("reference-class", data.KmTime.ReferenceClass ?? KmTimeSettings.DefaultReferenceClass);
+                writer.WriteAttributeString("minutes-per-km", XmlConvert.ToString(data.KmTime.ReferenceKmTime));
+                writer.WriteAttributeString("distance", data.KmTime.Distance == RaceDistance.Long ? "long" : "middle");
                 writer.WriteEndElement();
             }
 
@@ -130,6 +140,7 @@ namespace PurplePen.Zones
                     case "zone": ReadZone(reader, data); break;
                     case "corridor": ReadCorridor(reader, data); break;
                     case "class": ReadClass(reader, data); break;
+                    case "km-time": ReadKmTime(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -211,9 +222,26 @@ namespace PurplePen.Zones
                 Level = level,
                 CourseId = IntAttr(reader, "course", 0)
             };
+            string target = reader.GetAttribute("target-km");
+            if (target != null && double.TryParse(target, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double km) && km > 0)
+                c.TargetKm = km;
             reader.Skip();
             if (known)
                 data.Classes.Add(c);
+        }
+
+        static void ReadKmTime(XmlReader reader, ZoneData data)
+        {
+            KmTimeSettings settings = new KmTimeSettings();
+            string referenceClass = reader.GetAttribute("reference-class");
+            if (!string.IsNullOrWhiteSpace(referenceClass))
+                settings.ReferenceClass = referenceClass;
+            string kmTime = reader.GetAttribute("minutes-per-km");
+            if (kmTime != null && double.TryParse(kmTime, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value) && value > 0)
+                settings.ReferenceKmTime = value;
+            settings.Distance = reader.GetAttribute("distance") == "long" ? RaceDistance.Long : RaceDistance.Middle;
+            reader.Skip();
+            data.KmTime = settings;
         }
 
         // Calls handleChild for each child element. handleChild must consume the whole child element.

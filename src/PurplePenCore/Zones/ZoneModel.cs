@@ -220,6 +220,7 @@ namespace PurplePen.Zones
         public string Name = "";
         public DifficultyLevel Level = DifficultyLevel.White;
         public int CourseId;          // Id of the PurplePen course; 0 when no course is chosen yet
+        public double? TargetKm;      // own target course length in km; null = from the km-time table
 
         public ZoneClass Clone() => (ZoneClass)MemberwiseClone();
     }
@@ -251,8 +252,9 @@ namespace PurplePen.Zones
         public List<Corridor> Corridors = new List<Corridor>();
         public List<CorridorTerminal> Terminals = new List<CorridorTerminal>();
         public List<ZoneClass> Classes = new List<ZoneClass>();
+        public KmTimeSettings KmTime = new KmTimeSettings();
 
-        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0;
+        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault;
 
         /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
         public List<DifficultyLevel> LevelsOfCourse(int courseId)
@@ -454,6 +456,7 @@ namespace PurplePen.Zones
             d.Corridors = Corridors.Select(c => c.Clone()).ToList();
             d.Terminals = Terminals.Select(t => t.Clone()).ToList();
             d.Classes = Classes.Select(c => c.Clone()).ToList();
+            d.KmTime = KmTime.Clone();
             return d;
         }
     }

@@ -66,17 +66,22 @@ namespace PurplePen.Zones
     {
         public int CourseId;
         public string Name = "";
+        public double? LengthKm;      // the course's length, null if not known (e.g. score courses)
         public List<CheckControl> Controls = new List<CheckControl>();
         public List<(int from, int to)> Legs = new List<(int, int)>();
     }
 
     public static class ZoneValidation
     {
+        /// <summary>How far outside the target length a course may be before it is reported: 10 %.</summary>
+        public const double LengthTolerance = 0.10;
+
         /// <summary>
         /// Checks one course against the corridors of its classes' level and against the zones.
         /// Returns the problems found, as readable lines; empty if all is well.
         /// </summary>
-        public static List<string> Check(ZoneData data, CheckCourse course)
+        /// <param name="mapScale">Scale of the map, for the length of the corridor's shortest route; 0 to skip that check.</param>
+        public static List<string> Check(ZoneData data, CheckCourse course, double mapScale = 0)
         {
             List<string> problems = new List<string>();
 
@@ -105,7 +110,26 @@ namespace PurplePen.Zones
                         if (ZoneGeometry.Locate(k.Location, corridor.Points) == PointLocation.Outside)
                             problems.Add($"{k.Label} ligger utanför stråket {corridorName}.");
                     }
+
+                    // A corridor whose shortest way from start to finish is already longer than the target.
+                    (double min, double max)? target = CourseLengths.TargetRangeOfCourse(data, course.CourseId);
+                    if (target.HasValue && mapScale > 0) {
+                        TerminalPairRoute shortest = CorridorAnalysis.Shortest(CorridorAnalysis.RoutesForAllPairs(data, corridor));
+                        if (shortest != null) {
+                            double routeKm = ZoneGeometry.MapMmToMeters(shortest.Route.LengthMm, mapScale) / 1000.0;
+                            if (Math.Round(routeKm, 1) > Math.Round(target.Value.max, 1))
+                                problems.Add($"Stråkets kortaste väg från start till mål är {CourseLengths.FormatKm(routeKm)}, längre än riktlängden {CourseLengths.FormatRange(target.Value)}.");
+                        }
+                    }
                 }
+            }
+
+            // Course length against the target length of its classes.
+            (double min, double max)? targetRange = CourseLengths.TargetRangeOfCourse(data, course.CourseId);
+            double? deviation = CourseLengths.Deviation(course.LengthKm, targetRange);
+            if (deviation.HasValue && Math.Abs(deviation.Value) > LengthTolerance) {
+                problems.Add($"Banan är {CourseLengths.FormatKm(course.LengthKm.Value)}, riktlängden är {CourseLengths.FormatRange(targetRange.Value)} " +
+                             $"({CourseLengths.FormatPercent(deviation.Value)}).");
             }
 
             // Controls in zones where they don't belong.
@@ -141,16 +165,17 @@ namespace PurplePen.Zones
         }
 
         /// <summary>A report for several courses: a heading per course, then its problems or "Inga problem".</summary>
-        public static string Report(ZoneData data, IEnumerable<CheckCourse> courses)
+        public static string Report(ZoneData data, IEnumerable<CheckCourse> courses, double mapScale = 0)
         {
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             int total = 0;
             foreach (CheckCourse course in courses) {
-                List<string> problems = Check(data, course);
+                List<string> problems = Check(data, course, mapScale);
                 total += problems.Count;
                 List<DifficultyLevel> levels = data.LevelsOfCourse(course.CourseId);
                 string levelText = levels.Count == 1 ? " (" + ZoneInfo.LevelName(levels[0]) + ")" : "";
-                sb.AppendLine(course.Name + levelText);
+                string lengthText = CourseLengths.CompareText(course.LengthKm, CourseLengths.TargetRangeOfCourse(data, course.CourseId));
+                sb.AppendLine(course.Name + levelText + (lengthText.Length > 0 ? " \u2013 " + lengthText : ""));
                 if (problems.Count == 0)
                     sb.AppendLine("  Inga problem.");
                 foreach (string p in problems)
