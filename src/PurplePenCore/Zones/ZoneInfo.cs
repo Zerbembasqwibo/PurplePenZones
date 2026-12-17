@@ -20,7 +20,27 @@ namespace PurplePen.Zones
         public static bool ShowShortestRoutes = true;
         public static bool ShowNames = true;
         public static bool ShowWarnings = true;
+        public static bool ShowFacilities = false;     // function places are hidden from the start, to keep the view clean
+        public static bool ZonesOnTop = false;         // draw zones over corridors instead of under them
+        public static bool TextOutline = true;         // thin white outline around texts
         public static readonly HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
+
+        // "Only courses": everything of the zone layer off at once, and back as it was.
+        static (bool zones, bool corridors, bool routes, bool names, bool warnings, bool facilities)? saved;
+
+        public static bool OnlyCourses => saved.HasValue;
+
+        public static void SetOnlyCourses(bool on)
+        {
+            if (on && !saved.HasValue) {
+                saved = (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities);
+                ShowZones = ShowCorridors = ShowShortestRoutes = ShowNames = ShowWarnings = ShowFacilities = false;
+            }
+            else if (!on && saved.HasValue) {
+                (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities) = saved.Value;
+                saved = null;
+            }
+        }
 
         public static ZoneDrawingOptions CreateDrawingOptions()
         {
@@ -30,6 +50,9 @@ namespace PurplePen.Zones
                 ShowShortestRoutes = ShowShortestRoutes,
                 ShowNames = ShowNames,
                 ShowWarnings = ShowWarnings,
+                ShowFacilities = ShowFacilities,
+                ZonesOnTop = ZonesOnTop,
+                TextOutline = TextOutline,
             };
             options.HiddenLevels.UnionWith(HiddenLevels);
             return options;
@@ -115,8 +138,27 @@ namespace PurplePen.Zones
                 case ZoneObjectKind.Terminal:
                     CorridorTerminal t = data.FindTerminal(obj.Id);
                     return t == null ? "" : TerminalName(t);
+                case ZoneObjectKind.Facility:
+                    Facility f = data.FindFacility(obj.Id);
+                    if (f == null) return "";
+                    return !string.IsNullOrWhiteSpace(f.Name) ? f.Name : FacilityKindName(f.Kind);
                 default:
                     return "";
+            }
+        }
+
+        public static readonly FacilityKind[] FacilityKinds = {
+            FacilityKind.Liquids, FacilityKind.Radio, FacilityKind.MapExchange, FacilityKind.FirstAid, FacilityKind.Other
+        };
+
+        public static string FacilityKindName(FacilityKind kind)
+        {
+            switch (kind) {
+                case FacilityKind.Liquids: return "Vätska";
+                case FacilityKind.Radio: return "Radiokontroll";
+                case FacilityKind.MapExchange: return "Kartbyte";
+                case FacilityKind.FirstAid: return "Sjukvård";
+                default: return "Övrig funktion";
             }
         }
 
@@ -211,6 +253,13 @@ namespace PurplePen.Zones
                     List<string> users = data.Corridors.Where(c => c.StartIds.Contains(t.Id) || c.FinishIds.Contains(t.Id))
                         .Select(c => ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Corridor, c.Id))).ToList();
                     sb.AppendLine(users.Count == 0 ? "Används inte av något stråk" : "Används av: " + string.Join(", ", users));
+                    break;
+                }
+                case ZoneObjectKind.Facility: {
+                    Facility f = data.FindFacility(obj.Id);
+                    if (f == null) { text = ""; return false; }
+                    sb.AppendLine("Funktionsplats: " + FacilityKindName(f.Kind).ToLower(swedish));
+                    sb.AppendLine("Ungefärligt läge. Syns på planeringskartan, aldrig på tävlingskartan.");
                     break;
                 }
             }

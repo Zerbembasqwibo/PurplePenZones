@@ -42,6 +42,17 @@ namespace PurplePen.Zones
                 writer.WriteEndElement();
             }
 
+            foreach (Facility f in data.Facilities) {
+                writer.WriteStartElement("facility");
+                writer.WriteAttributeString("id", XmlConvert.ToString(f.Id));
+                writer.WriteAttributeString("kind", Facility.FileText(f.Kind));
+                writer.WriteAttributeString("x", XmlConvert.ToString(f.Location.X));
+                writer.WriteAttributeString("y", XmlConvert.ToString(f.Location.Y));
+                if (!string.IsNullOrEmpty(f.Name))
+                    writer.WriteAttributeString("name", f.Name);
+                writer.WriteEndElement();
+            }
+
             foreach (Zone z in data.Zones) {
                 writer.WriteStartElement("zone");
                 writer.WriteAttributeString("id", XmlConvert.ToString(z.Id));
@@ -145,6 +156,7 @@ namespace PurplePen.Zones
                 }
                 switch (reader.Name) {
                     case "terminal": ReadTerminal(reader, data); break;
+                    case "facility": ReadFacility(reader, data); break;
                     case "zone": ReadZone(reader, data); break;
                     case "corridor": ReadCorridor(reader, data); break;
                     case "class": ReadClass(reader, data); break;
@@ -168,6 +180,18 @@ namespace PurplePen.Zones
             };
             reader.Skip();
             data.Terminals.Add(t);
+        }
+
+        static void ReadFacility(XmlReader reader, ZoneData data)
+        {
+            Facility f = new Facility {
+                Id = IntAttr(reader, "id"),
+                Kind = Facility.ParseFileText(reader.GetAttribute("kind")),
+                Location = new PointF(FloatAttr(reader, "x"), FloatAttr(reader, "y")),
+                Name = reader.GetAttribute("name") ?? ""
+            };
+            reader.Skip();
+            data.Facilities.Add(f);
         }
 
         static void ReadZone(XmlReader reader, ZoneData data)

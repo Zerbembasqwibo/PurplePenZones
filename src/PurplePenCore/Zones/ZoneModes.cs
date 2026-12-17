@@ -177,6 +177,49 @@ namespace PurplePen.Zones
         }
     }
 
+    /// <summary>Adds a function place (liquids, radio, ...) where the map is clicked.</summary>
+    public class ZoneFacilityMode : BaseMode
+    {
+        readonly Controller controller;
+        readonly FacilityKind kind;
+
+        public ZoneFacilityMode(Controller controller, FacilityKind kind)
+        {
+            this.controller = controller;
+            this.kind = kind;
+        }
+
+        public override string StatusText => $"Klicka där funktionsplatsen ({ZoneInfo.FacilityKindName(kind).ToLower(System.Globalization.CultureInfo.GetCultureInfo("sv-SE"))}) ska ligga. Esc avbryter.";
+
+        public override MousePointerShape GetMouseCursor(Pane pane, PointF location, float pixelSize)
+        {
+            return pane == Pane.Map ? MousePointerShape.Cross : MousePointerShape.Arrow;
+        }
+
+        public override DragAction LeftButtonDown(Pane pane, PointF location, float pixelSize, ref bool displayUpdateNeeded)
+        {
+            return pane == Pane.Map ? DragAction.DelayedMapPan : DragAction.None;
+        }
+
+        public override async Task<bool> LeftButtonClick(Pane pane, PointF location, float pixelSize)
+        {
+            if (pane != Pane.Map)
+                return false;
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7109, CommandNameText.AddObject);
+            try {
+                controller.GetEventDB().Zones.AddFacility(new Facility { Kind = kind, Location = location });
+            }
+            finally {
+                undoMgr.EndCommand(7109);
+            }
+
+            controller.DefaultCommandMode();
+            return false;
+        }
+    }
+
     /// <summary>Removes the zone, corridor, or start or finish that is clicked. The object under the pointer is outlined.</summary>
     public class ZoneDeleteMode : BaseMode
     {
@@ -195,7 +238,7 @@ namespace PurplePen.Zones
             this.courseObjRatio = 1.0F;   // only sets the width of the outline while drawing
         }
 
-        public override string StatusText => "Klicka på den zon, det stråk, den start eller det mål som ska tas bort. Esc avbryter.";
+        public override string StatusText => "Klicka på den zon, det stråk, den start, det mål eller den funktionsplats som ska tas bort. Esc avbryter.";
 
         ZoneStore Store => controller.GetEventDB().Zones;
 
@@ -240,11 +283,13 @@ namespace PurplePen.Zones
                         outline = Closed(corridor.Points);
                     break;
                 case ZoneObjectKind.Terminal:
-                    CorridorTerminal terminal = Store.GetTerminal(obj.Id);
-                    if (terminal != null)
+                case ZoneObjectKind.Facility:
+                    PointF[] point = Store.Data.GetPoints(obj);
+                    float radius = obj.Kind == ZoneObjectKind.Terminal ? 3.5F : ZoneDrawing.FacilityRadius + 1;
+                    if (point != null)
                         outline = Enumerable.Range(0, 17).Select(i => new PointF(
-                            terminal.Location.X + 3.5F * (float)Math.Cos(i * Math.PI / 8),
-                            terminal.Location.Y + 3.5F * (float)Math.Sin(i * Math.PI / 8))).ToArray();
+                            point[0].X + radius * (float)Math.Cos(i * Math.PI / 8),
+                            point[0].Y + radius * (float)Math.Sin(i * Math.PI / 8))).ToArray();
                     break;
             }
             if (outline == null || outline.Length < 2)
@@ -363,8 +408,8 @@ namespace PurplePen.Zones
 
             bool closed = obj.Kind == ZoneObjectKind.Corridor ||
                           (obj.Kind == ZoneObjectKind.Zone && !(Store.GetZone(obj.Id)?.IsLine ?? false));
-            if (obj.Kind == ZoneObjectKind.Terminal)
-                highlights.Add(Outline(Square(points[0], 3.5F)));
+            if (obj.Kind == ZoneObjectKind.Terminal || obj.Kind == ZoneObjectKind.Facility)
+                highlights.Add(Outline(Square(points[0], obj.Kind == ZoneObjectKind.Terminal ? 3.5F : ZoneDrawing.FacilityRadius + 1)));
             else
                 highlights.Add(Outline(closed ? points.Concat(new[] { points[0] }).ToArray() : points));
 
@@ -421,9 +466,9 @@ namespace PurplePen.Zones
             lastPixelSize = pixelSize;
 
             if (!clickOpensProperties) {
-                // A start or finish under the pointer can be dragged straight away.
+                // A start, finish or function place under the pointer can be dragged straight away.
                 ZoneObjectRef? hit = Store.FindObjectAt(location, pixelSize * HITDISTANCE);
-                if (hit.HasValue && hit.Value.Kind == ZoneObjectKind.Terminal && !Nullable.Equals(hit, selected)) {
+                if (hit.HasValue && (hit.Value.Kind == ZoneObjectKind.Terminal || hit.Value.Kind == ZoneObjectKind.Facility) && !Nullable.Equals(hit, selected)) {
                     selected = hit;
                     displayUpdateNeeded = true;
                 }
@@ -530,6 +575,13 @@ namespace PurplePen.Zones
                 pts => controller.GetEventDB().Zones.AddCorridorWithTerminalsInside(new Corridor {
                     Level = level, Points = pts, Name = NextCorridorName(controller, level)
                 })));
+        }
+
+        /// <summary>Adds a function place with the next click. Function places are shown, so the new one can be seen.</summary>
+        public static void BeginAddFacility(Controller controller, FacilityKind kind)
+        {
+            ZoneViewSettings.ShowFacilities = true;
+            controller.SetCommandMode(new ZoneFacilityMode(controller, kind));
         }
 
         public static void BeginAddTerminal(Controller controller, bool isFinish)

@@ -19,7 +19,8 @@ namespace PurplePen.Zones
     {
         public const float NameDigitHeight = 1.5F;
         public const float TitleDigitHeight = 1.8F;   // corridor names and numbers of cars
-        public const float HaloWidth = 0.45F;
+        public const float FacilityDigitHeight = 1.9F;
+        public const float HaloWidth = 0.15F;   // thin: enough to part letters from lines, covering little
         const int MaxNameLength = 32;
 
         // Rough text metrics for Roboto: digit height is 0.71 em, average letter width ~0.53 em.
@@ -53,7 +54,12 @@ namespace PurplePen.Zones
             foreach (Corridor corridor in corridors)
                 shortest[corridor.Id] = CorridorAnalysis.Shortest(CorridorAnalysis.RoutesForAllPairs(data, corridor, options.MapObstacles?.Select(o => (IReadOnlyList<PointF>)o)));
 
+            List<Facility> facilities = options.ShowFacilities ? data.Facilities.ToList() : new List<Facility>();
             Placer placer = new Placer(LinesToAvoid(data, corridors, zones, options));
+            foreach (Facility f in facilities)
+                placer.Reserve(new RectangleF(f.Location.X - ZoneDrawing.FacilityRadius, f.Location.Y - ZoneDrawing.FacilityRadius,
+                                              2 * ZoneDrawing.FacilityRadius, 2 * ZoneDrawing.FacilityRadius));
+            float halo = options.TextOutline ? HaloWidth : 0;
 
             foreach (Corridor corridor in corridors) {
                 List<Line> lines = new List<Line>();
@@ -75,7 +81,7 @@ namespace PurplePen.Zones
                 List<PointF[]> others = corridors.Where(c => c != corridor).Select(c => c.Points)
                     .Concat(zones.Where(z => !z.IsLine).Select(z => z.Points)).ToList();
                 RectangleF box = placer.PlaceInside(Size(lines), corridor.Points, ZoneGeometry.LabelPoint(corridor.Points), others);
-                AddLines(labels, lines, box, ZoneDrawing.ReadableTextColor(DifficultyLevelInfo.EdgeColor(corridor.Level)));
+                AddLines(labels, lines, box, ZoneDrawing.ReadableTextColor(DifficultyLevelInfo.EdgeColor(corridor.Level)), halo);
             }
 
             foreach (Zone zone in zones) {
@@ -97,7 +103,22 @@ namespace PurplePen.Zones
                 RectangleF box = zone.IsLine
                     ? placer.PlaceBesideLine(size, zone.Points, others)
                     : placer.PlaceInside(size, zone.Points, ZoneGeometry.LabelPoint(zone.Points), others);
-                AddLines(labels, lines, box, ZoneDrawing.ReadableTextColor(ZoneDrawing.ZoneColor(zone.Kind)));
+                AddLines(labels, lines, box, ZoneDrawing.ReadableTextColor(ZoneDrawing.ZoneColor(zone.Kind)), halo);
+            }
+
+            // Function places: the letter in the ring, and the name beside it.
+            foreach (Facility f in facilities) {
+                uint color = ZoneDrawing.FacilityColor(f.Kind);
+                labels.Add(new ZoneDrawingLabel {
+                    Text = ZoneDrawing.FacilityLetter(f.Kind), Center = f.Location, DigitHeight = FacilityDigitHeight,
+                    Color = color, Bold = true, HaloWidth = 0
+                });
+                if (options.ShowNames && !string.IsNullOrWhiteSpace(f.Name)) {
+                    List<Line> lines = new List<Line> { new Line { Text = Shorten(f.Name.Trim()), DigitHeight = NameDigitHeight } };
+                    SizeF size = Size(lines);
+                    RectangleF box = placer.PlaceBesidePoint(size, f.Location, ZoneDrawing.FacilityRadius + 0.6F);
+                    AddLines(labels, lines, box, color, halo);
+                }
             }
 
             return labels;
@@ -118,7 +139,7 @@ namespace PurplePen.Zones
         static SizeF Size(List<Line> lines) => new SizeF(lines.Max(l => l.Width), lines.Sum(l => l.Height));
 
         // Lines of text in a box; map y grows upwards, so the first line is at the top.
-        static void AddLines(List<ZoneDrawingLabel> labels, List<Line> lines, RectangleF box, uint color)
+        static void AddLines(List<ZoneDrawingLabel> labels, List<Line> lines, RectangleF box, uint color, float halo)
         {
             float top = box.Bottom;   // RectangleF "Bottom" is the larger y, which is the top on the map
             float cx = box.X + box.Width / 2;
@@ -129,7 +150,7 @@ namespace PurplePen.Zones
                     DigitHeight = line.DigitHeight,
                     Color = color,
                     Bold = line.Bold,
-                    HaloWidth = HaloWidth
+                    HaloWidth = halo
                 });
                 top -= line.Height;
             }
@@ -193,6 +214,21 @@ namespace PurplePen.Zones
                         candidates.Add(new PointF(x, y));
 
                 return Best(candidates, size, preferred, polygon, others);
+            }
+
+            /// <summary>Keeps later texts off an area, e.g. a function place's ring.</summary>
+            public void Reserve(RectangleF rect) => placed.Add(rect);
+
+            /// <summary>Best place for a box beside a point: right, left, above or below it.</summary>
+            public RectangleF PlaceBesidePoint(SizeF size, PointF p, float gap)
+            {
+                List<PointF> candidates = new List<PointF> {
+                    new PointF(p.X + gap + size.Width / 2, p.Y),
+                    new PointF(p.X - gap - size.Width / 2, p.Y),
+                    new PointF(p.X, p.Y + gap + size.Height / 2),
+                    new PointF(p.X, p.Y - gap - size.Height / 2),
+                };
+                return Best(candidates, size, candidates[0], null, new List<PointF[]>());
             }
 
             /// <summary>Best place for a box beside a line (parking along a road), on either side.</summary>

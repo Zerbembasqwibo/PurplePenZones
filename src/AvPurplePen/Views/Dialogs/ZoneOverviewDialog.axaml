@@ -1,0 +1,76 @@
+<!--
+    ZoneOverviewDialog.axaml (PurplePenZones fork)
+    Everything in the zone layer in one list: corridors, zones, starts and finishes, function
+    places. Each row can be shown on the map, edited or removed. Data comes from
+    ZoneOverviewDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="820" d:DesignHeight="560"
+        x:Class="AvPurplePen.Views.ZoneOverviewDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneOverviewDialogViewModel"
+        Title="Översikt över zoner och stråk"
+        Icon="/Assets/transparent.ico"
+        Width="820"
+        Height="560"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Button.row">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,0"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="12">
+        <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0" MinWidth="85"
+                HorizontalContentAlignment="Center" Content="Stäng" IsDefault="True" IsCancel="True"
+                Click="CloseButton_Click"/>
+
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap"
+                   Text="Visa flyttar kartan till objektet. Egenskaper och Ta bort går att ångra som vanligt."/>
+        <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsEmpty}" Margin="0,0,0,8"
+                   Text="Det finns inga zoner, stråk eller funktionsplatser än."/>
+
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="200,8,*,8,170,8,60,4,100,4,80" Margin="0,0,0,4">
+            <TextBlock Grid.Column="0" Text="Typ" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="2" Text="Namn" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="4" Text="Storlek m.m." FontWeight="SemiBold"/>
+        </Grid>
+
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ZoneOverviewRow">
+                        <Grid ColumnDefinitions="200,8,*,8,170,8,60,4,100,4,80" Height="32" Margin="0,0,0,4">
+                            <TextBlock Grid.Column="0" Classes="cell" Text="{Binding Type}"/>
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Name}"/>
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Info}" Opacity="0.8"/>
+                            <Button Grid.Column="6" Classes="row" Content="Visa" Command="{Binding ShowCommand}"/>
+                            <Button Grid.Column="8" Classes="row" Content="Egenskaper…" Command="{Binding PropertiesCommand}"/>
+                            <Button Grid.Column="10" Classes="row" Content="Ta bort" Command="{Binding DeleteCommand}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

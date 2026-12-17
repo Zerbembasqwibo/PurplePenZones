@@ -185,6 +185,42 @@ namespace PurplePen.Zones
         public CorridorTerminal Clone() => (CorridorTerminal)MemberwiseClone();
     }
 
+    /// <summary>Kinds of function place: things placed roughly in the terrain during planning.</summary>
+    public enum FacilityKind { Liquids, Radio, MapExchange, FirstAid, Other }
+
+    /// <summary>
+    /// A function place ("funktionsplats"): an approximate place for liquids, a radio control,
+    /// map exchange, first aid and so on. Shown on screen and on the planning map, never on the
+    /// competition map.
+    /// </summary>
+    public class Facility
+    {
+        public int Id;
+        public FacilityKind Kind = FacilityKind.Liquids;
+        public PointF Location;
+        public string Name = "";
+
+        public Facility Clone() => (Facility)MemberwiseClone();
+
+        public static string FileText(FacilityKind kind)
+        {
+            switch (kind) {
+                case FacilityKind.Liquids: return "liquids";
+                case FacilityKind.Radio: return "radio";
+                case FacilityKind.MapExchange: return "map-exchange";
+                case FacilityKind.FirstAid: return "first-aid";
+                default: return "other";
+            }
+        }
+
+        public static FacilityKind ParseFileText(string text)
+        {
+            foreach (FacilityKind k in Enum.GetValues(typeof(FacilityKind)))
+                if (FileText(k) == text) return k;
+            return FacilityKind.Other;
+        }
+    }
+
     /// <summary>
     /// A corridor ("stråk"): an elongated area that courses of one difficulty level must stay in.
     /// A level can have several corridors, overlapping, crossing or separate, and each corridor
@@ -225,7 +261,7 @@ namespace PurplePen.Zones
         public ZoneClass Clone() => (ZoneClass)MemberwiseClone();
     }
 
-    public enum ZoneObjectKind { Zone, Corridor, Terminal }
+    public enum ZoneObjectKind { Zone, Corridor, Terminal, Facility }
 
     /// <summary>Refers to one zone, corridor, or start or finish.</summary>
     public struct ZoneObjectRef
@@ -254,8 +290,10 @@ namespace PurplePen.Zones
         public List<ZoneClass> Classes = new List<ZoneClass>();
         public KmTimeSettings KmTime = new KmTimeSettings();
         public List<ManualTapeItem> ManualTape = new List<ManualTapeItem>();   // e.g. the finish funnel
+        public List<Facility> Facilities = new List<Facility>();
 
-        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault && ManualTape.Count == 0;
+        public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault
+                               && ManualTape.Count == 0 && Facilities.Count == 0;
 
         /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
         public List<DifficultyLevel> LevelsOfCourse(int courseId)
@@ -281,10 +319,13 @@ namespace PurplePen.Zones
             foreach (Corridor c in Corridors) max = Math.Max(max, c.Id);
             foreach (CorridorTerminal t in Terminals) max = Math.Max(max, t.Id);
             foreach (ZoneClass c in Classes) max = Math.Max(max, c.Id);
+            foreach (Facility f in Facilities) max = Math.Max(max, f.Id);
             return max + 1;
         }
 
         public CorridorTerminal FindTerminal(int id) => Terminals.FirstOrDefault(t => t.Id == id);
+
+        public Facility FindFacility(int id) => Facilities.FirstOrDefault(f => f.Id == id);
 
         public IEnumerable<Corridor> CorridorsOfLevel(DifficultyLevel level) => Corridors.Where(c => c.Level == level);
 
@@ -333,7 +374,8 @@ namespace PurplePen.Zones
         /// point, so that a small zone inside a large corridor can be picked. tolerance is in map mm.
         /// Returns null if nothing is there.
         /// </summary>
-        public ZoneObjectRef? FindObjectAt(PointF point, float tolerance)
+        /// <param name="includeFacilities">False when function places are hidden, so they can't be picked.</param>
+        public ZoneObjectRef? FindObjectAt(PointF point, float tolerance, bool includeFacilities = true)
         {
             CorridorTerminal terminal = Terminals
                 .Where(t => ZoneGeometry.Distance(t.Location, point) <= tolerance)
@@ -341,6 +383,17 @@ namespace PurplePen.Zones
                 .FirstOrDefault();
             if (terminal != null)
                 return new ZoneObjectRef(ZoneObjectKind.Terminal, terminal.Id);
+
+            if (includeFacilities) {
+                // Anywhere in the ring counts, however far the view is zoomed in.
+                float facilityTolerance = Math.Max(tolerance, ZoneDrawing.FacilityRadius);
+                Facility facility = Facilities
+                    .Where(f => ZoneGeometry.Distance(f.Location, point) <= facilityTolerance)
+                    .OrderBy(f => ZoneGeometry.Distance(f.Location, point))
+                    .FirstOrDefault();
+                if (facility != null)
+                    return new ZoneObjectRef(ZoneObjectKind.Facility, facility.Id);
+            }
 
             Zone line = Zones.Where(z => z.IsLine)
                 .Select(z => new { z, d = DistanceToPolyline(point, z.Points) })
@@ -374,6 +427,9 @@ namespace PurplePen.Zones
                 case ZoneObjectKind.Terminal:
                     CorridorTerminal t = FindTerminal(obj.Id);
                     return t == null ? null : new[] { t.Location };
+                case ZoneObjectKind.Facility:
+                    Facility f = FindFacility(obj.Id);
+                    return f == null ? null : new[] { f.Location };
                 default:
                     return null;
             }
@@ -416,6 +472,11 @@ namespace PurplePen.Zones
                     if (t == null || index != 0) return false;
                     t.Location = newLocation;
                     return true;
+                case ZoneObjectKind.Facility:
+                    Facility f = FindFacility(obj.Id);
+                    if (f == null || index != 0) return false;
+                    f.Location = newLocation;
+                    return true;
                 default:
                     return false;
             }
@@ -437,6 +498,8 @@ namespace PurplePen.Zones
                         c.FinishIds.Remove(obj.Id);
                     }
                     return true;
+                case ZoneObjectKind.Facility:
+                    return Facilities.RemoveAll(f => f.Id == obj.Id) > 0;
                 default:
                     return false;
             }
@@ -459,6 +522,7 @@ namespace PurplePen.Zones
             d.Classes = Classes.Select(c => c.Clone()).ToList();
             d.KmTime = KmTime.Clone();
             d.ManualTape = ManualTape.Select(m => m.Clone()).ToList();
+            d.Facilities = Facilities.Select(f => f.Clone()).ToList();
             return d;
         }
     }

@@ -413,10 +413,20 @@
                     </NativeMenuItem>
                     <NativeMenuItem Header="Start för stråk" Command="{Binding AddCorridorStartCommand}"/>
                     <NativeMenuItem Header="Mål för stråk" Command="{Binding AddCorridorFinishCommand}"/>
+                    <NativeMenuItem Header="Funktionsplats">
+                        <NativeMenu>
+                            <NativeMenuItem Header="Vätska" Command="{Binding AddFacilityCommand}" CommandParameter="liquids"/>
+                            <NativeMenuItem Header="Radiokontroll" Command="{Binding AddFacilityCommand}" CommandParameter="radio"/>
+                            <NativeMenuItem Header="Kartbyte" Command="{Binding AddFacilityCommand}" CommandParameter="map-exchange"/>
+                            <NativeMenuItem Header="Sjukvård" Command="{Binding AddFacilityCommand}" CommandParameter="first-aid"/>
+                            <NativeMenuItem Header="Övrig funktion" Command="{Binding AddFacilityCommand}" CommandParameter="other"/>
+                        </NativeMenu>
+                    </NativeMenuItem>
                     <NativeMenuItemSeparator/>
+                    <NativeMenuItem Header="Översikt över zoner och stråk…" Command="{Binding ShowZoneOverviewCommand}"/>
                     <NativeMenuItem Header="Ändra form på zon eller stråk…" Command="{Binding EditZoneShapesCommand}"/>
                     <NativeMenuItem Header="Egenskaper för zon eller stråk…" Command="{Binding EditZonePropertiesCommand}"/>
-                    <NativeMenuItem Header="Ta bort zon, stråk, start eller mål…" Command="{Binding DeleteZoneObjectCommand}"/>
+                    <NativeMenuItem Header="Ta bort zon, stråk, start, mål eller funktionsplats…" Command="{Binding DeleteZoneObjectCommand}"/>
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Visa zoner" Command="{Binding ToggleShowZonesCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ShowZonesChecked, Mode=TwoWay}"/>
@@ -428,6 +438,14 @@
                                     ToggleType="CheckBox" IsChecked="{Binding ShowZoneNamesChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa varningar på kartan" Command="{Binding ToggleShowZoneWarningsCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ShowZoneWarningsChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa funktionsplatser" Command="{Binding ToggleShowFacilitiesCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowFacilitiesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Zoner överst (annars stråk överst)" Command="{Binding ToggleZonesOnTopCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ZonesOnTopChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Vit kant runt texter" Command="{Binding ToggleTextOutlineCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding TextOutlineChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa bara banor (dölj allt ovan)" Command="{Binding ToggleOnlyCoursesCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding OnlyCoursesChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa stråk i färgen">
                         <NativeMenu>
                             <NativeMenuItem Header="Grön" Command="{Binding ToggleCorridorLevelCommand}" CommandParameter="green"

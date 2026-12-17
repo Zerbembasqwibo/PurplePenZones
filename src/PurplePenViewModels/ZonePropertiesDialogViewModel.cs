@@ -30,6 +30,13 @@ namespace PurplePen.ViewModels
         public bool IsZone => IsAreaZone || IsLineZone;
         public bool IsCorridor { get; private set; }
         public bool IsTerminal { get; private set; }
+        public bool IsFacility { get; private set; }
+
+        // Function places.
+        public List<string> FacilityKindChoices { get; } = ZoneInfo.FacilityKinds.Select(ZoneInfo.FacilityKindName).ToList();
+
+        [ObservableProperty]
+        private int selectedFacilityKindIndex;
 
         [ObservableProperty]
         private string name = "";
@@ -123,6 +130,13 @@ namespace PurplePen.ViewModels
                     vm.SelectedTerminalKindIndex = t.IsFinish ? 1 : 0;
                     break;
                 }
+                case ZoneObjectKind.Facility: {
+                    Facility f = data.FindFacility(obj.Id)!;
+                    vm.IsFacility = true;
+                    vm.Name = f.Name;
+                    vm.SelectedFacilityKindIndex = System.Math.Max(0, System.Array.IndexOf(ZoneInfo.FacilityKinds, f.Kind));
+                    break;
+                }
             }
             return vm;
         }
@@ -170,6 +184,14 @@ namespace PurplePen.ViewModels
                         t.IsFinish = isFinish;
                         data.AttachToCorridorsAround(t);
                     }
+                    break;
+                }
+                case ZoneObjectKind.Facility: {
+                    Facility? f = data.FindFacility(obj.Id);
+                    if (f == null) return;
+                    f.Name = Name.Trim();
+                    if (SelectedFacilityKindIndex >= 0 && SelectedFacilityKindIndex < ZoneInfo.FacilityKinds.Length)
+                        f.Kind = ZoneInfo.FacilityKinds[SelectedFacilityKindIndex];
                     break;
                 }
             }

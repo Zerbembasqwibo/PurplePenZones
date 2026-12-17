@@ -2,7 +2,9 @@
 // Commands of the "Zones and corridors" menu. The menu items pass the kind or level as text,
 // in the same form as in the event file (e.g. "game-refuge-taped-continuous", "orange").
 
+using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -49,6 +51,58 @@ namespace PurplePen.ViewModels
         {
             if (controller == null) { return; }
             ZoneCommands.BeginAddTerminal(controller, true);
+        }
+
+        /// <summary>Adds a function place (liquids, radio, ...) with the next click. Shows function places.</summary>
+        [RelayCommand]
+        private void AddFacility(string? kindText)
+        {
+            if (controller == null || kindText == null) { return; }
+            ZoneCommands.BeginAddFacility(controller, Facility.ParseFileText(kindText));
+            ShowFacilitiesChecked = true;
+            RedrawZones();
+        }
+
+        /// <summary>The overview of corridors, zones, starts, finishes and function places.</summary>
+        [RelayCommand]
+        private async Task ShowZoneOverview()
+        {
+            if (controller == null) { return; }
+
+            while (true) {
+                ZoneStore store = controller.GetEventDB().Zones;
+                ZoneOverviewDialogViewModel vm = ZoneOverviewDialogViewModel.Create(store.Data, controller.MapScale);
+                if (!await Services.DialogService.ShowDialogAsync(vm) || vm.ChosenObject == null) { return; }
+                ZoneObjectRef obj = vm.ChosenObject.Value;
+
+                switch (vm.ChosenAction) {
+                    case ZoneOverviewAction.Show: {
+                        PointF[]? points = store.Data.GetPoints(obj);
+                        if (points != null && points.Length > 0) {
+                            RectangleF bounds = ZoneGeometry.Bounds(points);
+                            bounds.Inflate(Math.Max(15, bounds.Width * 0.15F), Math.Max(15, bounds.Height * 0.15F));
+                            ShowMapRectangle(bounds);
+                        }
+                        return;
+                    }
+                    case ZoneOverviewAction.Properties:
+                        await ShowZoneProperties(obj);
+                        break;   // back to the overview
+                    case ZoneOverviewAction.Delete: {
+                        UndoMgr undoMgr = controller.GetUndoMgr();
+                        undoMgr.BeginCommand(7110, "Ta bort " + ZoneInfo.ObjectName(store.Data, obj));
+                        try {
+                            store.Remove(obj);
+                        }
+                        finally {
+                            undoMgr.EndCommand(7110);
+                        }
+                        break;   // back to the overview
+                    }
+                    default:
+                        return;
+                }
+            }
         }
 
         [RelayCommand]
@@ -99,6 +153,10 @@ namespace PurplePen.ViewModels
         [ObservableProperty] bool showShortestRoutesChecked = true;
         [ObservableProperty] bool showZoneNamesChecked = true;
         [ObservableProperty] bool showZoneWarningsChecked = true;
+        [ObservableProperty] bool showFacilitiesChecked = false;
+        [ObservableProperty] bool zonesOnTopChecked = false;
+        [ObservableProperty] bool textOutlineChecked = true;
+        [ObservableProperty] bool onlyCoursesChecked = false;
         [ObservableProperty] bool showGreenCorridorsChecked = true;
         [ObservableProperty] bool showWhiteCorridorsChecked = true;
         [ObservableProperty] bool showYellowCorridorsChecked = true;
@@ -146,6 +204,53 @@ namespace PurplePen.ViewModels
             ZoneViewSettings.ShowWarnings = !ZoneViewSettings.ShowWarnings;
             ShowZoneWarningsChecked = ZoneViewSettings.ShowWarnings;
             RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleShowFacilities()
+        {
+            ZoneViewSettings.ShowFacilities = !ZoneViewSettings.ShowFacilities;
+            SyncZoneViewChecks();
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleZonesOnTop()
+        {
+            ZoneViewSettings.ZonesOnTop = !ZoneViewSettings.ZonesOnTop;
+            SyncZoneViewChecks();
+            RedrawZones();
+        }
+
+        [RelayCommand]
+        private void ToggleTextOutline()
+        {
+            ZoneViewSettings.TextOutline = !ZoneViewSettings.TextOutline;
+            SyncZoneViewChecks();
+            RedrawZones();
+        }
+
+        /// <summary>Hides everything of the zone layer at once, so only the courses (and their 709) show; again brings it back.</summary>
+        [RelayCommand]
+        private void ToggleOnlyCourses()
+        {
+            ZoneViewSettings.SetOnlyCourses(!ZoneViewSettings.OnlyCourses);
+            SyncZoneViewChecks();
+            RedrawZones();
+        }
+
+        // The menu's check marks follow the settings.
+        private void SyncZoneViewChecks()
+        {
+            ShowZonesChecked = ZoneViewSettings.ShowZones;
+            ShowCorridorsChecked = ZoneViewSettings.ShowCorridors;
+            ShowShortestRoutesChecked = ZoneViewSettings.ShowShortestRoutes;
+            ShowZoneNamesChecked = ZoneViewSettings.ShowNames;
+            ShowZoneWarningsChecked = ZoneViewSettings.ShowWarnings;
+            ShowFacilitiesChecked = ZoneViewSettings.ShowFacilities;
+            ZonesOnTopChecked = ZoneViewSettings.ZonesOnTop;
+            TextOutlineChecked = ZoneViewSettings.TextOutline;
+            OnlyCoursesChecked = ZoneViewSettings.OnlyCourses;
         }
 
         [RelayCommand]

@@ -160,10 +160,32 @@ namespace PurplePen.Zones
             return t.Id;
         }
 
-        /// <summary>Finds what is at a point on the map; see ZoneData.FindObjectAt.</summary>
+        /// <summary>Adds a function place; a new id is given to it. Returns the id.</summary>
+        public int AddFacility(Facility facility)
+        {
+            ZoneData newData = data.Clone();
+            Facility f = facility.Clone();
+            f.Id = newData.NextId();
+            newData.Facilities.Add(f);
+            SetData(newData);
+            return f.Id;
+        }
+
+        /// <summary>Replaces the function place that has the same id.</summary>
+        public void ReplaceFacility(Facility facility)
+        {
+            ZoneData newData = data.Clone();
+            int index = newData.Facilities.FindIndex(f => f.Id == facility.Id);
+            if (index < 0)
+                throw new ArgumentException($"No function place with id {facility.Id}");
+            newData.Facilities[index] = facility.Clone();
+            SetData(newData);
+        }
+
+        /// <summary>Finds what is at a point on the map; see ZoneData.FindObjectAt. Hidden function places aren't found.</summary>
         public ZoneObjectRef? FindObjectAt(System.Drawing.PointF point, float tolerance)
         {
-            return data.FindObjectAt(point, tolerance);
+            return data.FindObjectAt(point, tolerance, ZoneViewSettings.ShowFacilities);
         }
 
         /// <summary>Removes a zone, corridor, or start or finish (one undo step).</summary>

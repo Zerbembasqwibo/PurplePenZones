@@ -31,7 +31,10 @@ namespace PurplePen.Zones
             if (!Active)
                 return;
 
-            ZoneFormatter.AddToLayout(eventDB, layout, appearance, CourseLayer.AllControls);
+            // As on screen, except that function places are always shown: the planning map is where they belong.
+            ZoneDrawingOptions options = ZoneViewSettings.CreateDrawingOptions();
+            options.ShowFacilities = true;
+            ZoneFormatter.AddToLayout(eventDB, layout, appearance, CourseLayer.AllControls, options);
             AddMarking(layout, appearance, mapRectangle, DateTime.Now);
         }
 

@@ -121,6 +121,14 @@
                           HorizontalAlignment="Stretch"/>
             </StackPanel>
 
+            <!-- Function place -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsFacility}">
+                <TextBlock Text="Funktion"/>
+                <ComboBox ItemsSource="{Binding FacilityKindChoices}"
+                          SelectedIndex="{Binding SelectedFacilityKindIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
             <!-- Information (read only) -->
             <Border BorderBrush="Gray" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,6,0,0">
                 <TextBlock Text="{Binding Information}" TextWrapping="Wrap" Opacity="0.8"/>

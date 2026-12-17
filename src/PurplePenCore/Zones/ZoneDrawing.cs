@@ -47,6 +47,9 @@ namespace PurplePen.Zones
         public bool ShowShortestRoutes = true;
         public bool ShowNames = true;       // names of zones and corridors, and the corridors' lengths
         public bool ShowWarnings = true;    // problems of the shown course, marked on the map
+        public bool ShowFacilities = false; // function places (liquids, radio, ...)
+        public bool ZonesOnTop = false;     // zones drawn over corridors; normally corridors are on top
+        public bool TextOutline = true;     // thin white outline around texts
         public HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         /// <summary>
@@ -106,22 +109,40 @@ namespace PurplePen.Zones
             options = options ?? new ZoneDrawingOptions();
             List<ZoneDrawingLine> lines = new List<ZoneDrawingLine>();
 
+            // Later lines are drawn on top. Normally corridors lie over zones; ZonesOnTop turns that round.
+            List<ZoneDrawingLine> zoneLines = new List<ZoneDrawingLine>();
             if (options.ShowZones) {
                 foreach (Zone zone in data.Zones)
-                    AddZone(lines, zone);
+                    AddZone(zoneLines, zone);
             }
 
+            List<ZoneDrawingLine> corridorLines = new List<ZoneDrawingLine>();
             if (options.ShowCorridors) {
                 List<Corridor> visible = data.Corridors.Where(c => !c.Hidden && !options.HiddenLevels.Contains(c.Level) && c.Points.Length >= 3).ToList();
                 foreach (Corridor corridor in visible)
-                    AddCorridor(lines, corridor);
+                    AddCorridor(corridorLines, corridor);
 
                 if (options.ShowShortestRoutes) {
                     foreach (Corridor corridor in visible)
-                        AddRoutes(lines, data, corridor, options.MapObstacles);
+                        AddRoutes(corridorLines, data, corridor, options.MapObstacles);
                 }
 
-                AddTerminals(lines, data, visible);
+                AddTerminals(corridorLines, data, visible);
+            }
+
+            if (options.ZonesOnTop) {
+                lines.AddRange(corridorLines);
+                lines.AddRange(zoneLines);
+            }
+            else {
+                lines.AddRange(zoneLines);
+                lines.AddRange(corridorLines);
+            }
+
+            // Function places on top of everything, as they are points.
+            if (options.ShowFacilities) {
+                foreach (Facility f in data.Facilities)
+                    lines.Add(new ZoneDrawingLine { Points = Circle(f.Location, FacilityRadius), Color = FacilityColor(f.Kind), Width = 0.3F });
             }
 
             return lines;
@@ -149,6 +170,32 @@ namespace PurplePen.Zones
             if (target.HasValue)
                 parts.Add("rikt " + CourseLengths.FormatRange(target.Value));
             return string.Join(" \u00b7 ", parts);
+        }
+
+        public const float FacilityRadius = 2.2F;
+
+        /// <summary>Color of a function place's ring and letter.</summary>
+        public static uint FacilityColor(FacilityKind kind)
+        {
+            switch (kind) {
+                case FacilityKind.Liquids: return 0xFF0070C0;     // blue
+                case FacilityKind.Radio: return 0xFF404040;       // dark grey
+                case FacilityKind.MapExchange: return 0xFF2E7D32; // green
+                case FacilityKind.FirstAid: return 0xFFD00000;    // red
+                default: return 0xFF6A4C93;
+            }
+        }
+
+        /// <summary>The letter in a function place's ring.</summary>
+        public static string FacilityLetter(FacilityKind kind)
+        {
+            switch (kind) {
+                case FacilityKind.Liquids: return "V";
+                case FacilityKind.Radio: return "R";
+                case FacilityKind.MapExchange: return "K";
+                case FacilityKind.FirstAid: return "+";
+                default: return "F";
+            }
         }
 
         public const uint WarningColor = 0xFFE00000;
