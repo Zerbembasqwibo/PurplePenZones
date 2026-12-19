@@ -198,6 +198,7 @@ namespace PurplePenZones.Tests
             data.Terminals.Add(new CorridorTerminal { Id = 2, IsFinish = true, Location = P(410, 50) });
             data.Corridors.Add(new Corridor { Id = 3, Name = "Svart 1", Level = DifficultyLevel.Black, Points = Rect(0, 0, 420, 100), StartIds = { 1 }, FinishIds = { 2 } });
             data.Classes.Add(Class(4, "H21", 7));
+            data.RadioRules.LiquidEveryKm = 0;   // these tests are about lengths only
             return data;
         }
 

@@ -24,7 +24,7 @@ namespace PurplePen.Zones
 
         /// <summary>Changes after every change, including undo and redo.</summary>
         // Includes the 520 areas of the map, so the course view is drawn again when a map is loaded.
-        public int ChangeNum => changenum + ZoneMapObstacles.ChangeNum;
+        public int ChangeNum => changenum + ZoneMapObstacles.ChangeNum + ZoneMapRoads.ChangeNum;
 
         /// <summary>The current data. Do not change it: use the methods below.</summary>
         public ZoneData Data => data;

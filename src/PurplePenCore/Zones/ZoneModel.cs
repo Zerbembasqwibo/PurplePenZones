@@ -291,9 +291,10 @@ namespace PurplePen.Zones
         public KmTimeSettings KmTime = new KmTimeSettings();
         public List<ManualTapeItem> ManualTape = new List<ManualTapeItem>();   // e.g. the finish funnel
         public List<Facility> Facilities = new List<Facility>();
+        public RadioRules RadioRules = RadioRules.CreateDefault();
 
         public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault
-                               && ManualTape.Count == 0 && Facilities.Count == 0;
+                               && ManualTape.Count == 0 && Facilities.Count == 0 && RadioRules.IsDefault;
 
         /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
         public List<DifficultyLevel> LevelsOfCourse(int courseId)
@@ -523,6 +524,7 @@ namespace PurplePen.Zones
             d.KmTime = KmTime.Clone();
             d.ManualTape = ManualTape.Select(m => m.Clone()).ToList();
             d.Facilities = Facilities.Select(f => f.Clone()).ToList();
+            d.RadioRules = RadioRules.Clone();
             return d;
         }
     }

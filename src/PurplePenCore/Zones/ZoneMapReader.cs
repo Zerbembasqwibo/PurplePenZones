@@ -12,12 +12,14 @@ namespace PurplePen.Zones
     public static class ZoneMapReader
     {
         /// <summary>
-        /// Reads the 520 areas of the map shown in mapDisplay into ZoneMapObstacles. With no map,
+        /// Reads the 520 areas and the roads and vehicle tracks (502–504) of the map shown in mapDisplay
+        /// into ZoneMapObstacles and ZoneMapRoads. With no map,
         /// or a bitmap or PDF map, there are none. Errors leave no areas rather than stopping PurplePen.
         /// </summary>
         public static void Update(MapDisplay mapDisplay)
         {
             List<PointF[]> outlines = new List<PointF[]>();
+            List<PointF[]> roads = new List<PointF[]>();
             try {
                 Map map = mapDisplay?.ZonesMap;
                 if (map != null) {
@@ -28,14 +30,21 @@ namespace PurplePen.Zones
                                 if (points != null && points.Length >= 3)
                                     outlines.Add(points);
                             }
+                            else if (symbol is PurplePen.MapModel.LineSymbol line && ZoneMapRoads.IsRoadSymbol(line.Definition?.SymbolId)) {
+                                PointF[] points = line.Path?.FlattenedPoints;
+                                if (points != null && points.Length >= 2)
+                                    roads.Add(points);
+                            }
                         }
                     }
                 }
             }
             catch (System.Exception) {
                 outlines.Clear();
+                roads.Clear();
             }
             ZoneMapObstacles.Set(outlines);
+            ZoneMapRoads.Set(roads);
         }
     }
 }

@@ -470,6 +470,7 @@
                     <NativeMenuItem Header="Klasser och färger…" Command="{Binding EditZoneClassesCommand}"/>
                     <NativeMenuItem Header="Banlängder från km-tid…" Command="{Binding EditCourseLengthsCommand}"/>
                     <NativeMenuItem Header="Materiallista snitsel…" Command="{Binding ShowTapeListCommand}"/>
+                    <NativeMenuItem Header="Radio, förvarning och vätska…" Command="{Binding PlanRadioAndLiquidsCommand}"/>
                     <NativeMenuItem Header="Kontrollera banor mot stråk…" Command="{Binding CheckCoursesAgainstCorridorsCommand}"/>
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Skapa planeringskarta (PDF)…" Command="{Binding CreatePlanningMapPdfCommand}"/>

@@ -29,7 +29,15 @@ namespace PurplePen.Zones
                     continue;
                 ControlPoint control = eventDB.GetControl(eventDB.GetCourseControl(courseControlId).control);
                 index.Add(courseControlId, result.Controls.Count);
-                result.Controls.Add(new CheckControl { Label = Label(control), Location = control.location });
+                result.Controls.Add(new CheckControl {
+                    Label = Label(control), Location = control.location,
+                    ControlId = eventDB.GetCourseControl(courseControlId).control.id,
+                    Code = control.kind == ControlPointKind.Normal ? (control.code ?? "") : "",
+                    Kind = control.kind == ControlPointKind.Normal ? CheckControlKind.Normal
+                         : control.kind == ControlPointKind.Start ? CheckControlKind.Start
+                         : control.kind == ControlPointKind.Finish ? CheckControlKind.Finish
+                         : CheckControlKind.Other
+                });
             }
 
             foreach (QueryEvent.LegInfo leg in QueryEvent.EnumLegs(eventDB, designator)) {

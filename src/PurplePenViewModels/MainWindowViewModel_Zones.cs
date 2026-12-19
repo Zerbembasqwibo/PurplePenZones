@@ -418,6 +418,53 @@ namespace PurplePen.ViewModels
             controller.ForceChangeUpdate(true);
         }
 
+        /// <summary>Suggests and checks radio, online, prewarning and liquid controls for all courses.</summary>
+        [RelayCommand]
+        private async Task PlanRadioAndLiquids()
+        {
+            if (controller == null) { return; }
+
+            while (true) {
+                EventDB eventDB = controller.GetEventDB();
+                ZoneStore store = eventDB.Zones;
+                RadioPlanResult result = RadioPlanner.Plan(store.Data, ZoneCourseReader.ReadAll(eventDB), eventDB.GetEvent().mapScale);
+                ZoneRadioPlanDialogViewModel vm = ZoneRadioPlanDialogViewModel.Create(result);
+                if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+                UndoMgr undoMgr = controller.GetUndoMgr();
+                switch (vm.ChosenAction) {
+                    case ZoneRadioPlanAction.EditRules: {
+                        ZoneRadioRulesDialogViewModel rulesVm = ZoneRadioRulesDialogViewModel.Create(store.Data.RadioRules);
+                        if (await Services.DialogService.ShowDialogAsync(rulesVm)) {
+                            undoMgr.BeginCommand(7111, "Ändra regler för radio och vätska");
+                            try {
+                                rulesVm.ApplyTo(store);
+                            }
+                            finally {
+                                undoMgr.EndCommand(7111);
+                            }
+                        }
+                        break;   // back to the report, with the new rules
+                    }
+                    case ZoneRadioPlanAction.PutOutSuggestions: {
+                        undoMgr.BeginCommand(7112, "Lägg ut förslag för radio och vätska");
+                        try {
+                            ZoneRadioPlanDialogViewModel.PutOut(store, result.Suggestions);
+                        }
+                        finally {
+                            undoMgr.EndCommand(7112);
+                        }
+                        ZoneViewSettings.ShowFacilities = true;
+                        SyncZoneViewChecks();
+                        RedrawZones();
+                        return;
+                    }
+                    default:
+                        return;
+                }
+            }
+        }
+
         /// <summary>Checks every course against the corridor of its color and against the zones.</summary>
         [RelayCommand]
         private async Task CheckCoursesAgainstCorridors()

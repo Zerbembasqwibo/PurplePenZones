@@ -54,11 +54,16 @@ namespace PurplePen.Zones
         }
     }
 
+    public enum CheckControlKind { Normal, Start, Finish, Other }
+
     /// <summary>A control (or start or finish) of a course, for checking.</summary>
     public class CheckControl
     {
         public string Label = "";      // e.g. "31", "Start", "Mål"
         public PointF Location;
+        public int ControlId;          // the same control in several courses has the same id; 0 if unknown
+        public string Code = "";       // control code, e.g. "141"; empty for start and finish
+        public CheckControlKind Kind = CheckControlKind.Normal;
     }
 
     /// <summary>A course to check: its controls, and its legs as pairs of indexes into Controls.</summary>
@@ -96,7 +101,8 @@ namespace PurplePen.Zones
             => CheckDetailed(data, course, mapScale).Select(p => p.Text).ToList();
 
         /// <summary>As Check, with where each problem is, for marking it on the map.</summary>
-        public static List<CourseProblem> CheckDetailed(ZoneData data, CheckCourse course, double mapScale = 0)
+        /// <param name="allCourses">All courses, so a suggested liquid control can be shared; may be null.</param>
+        public static List<CourseProblem> CheckDetailed(ZoneData data, CheckCourse course, double mapScale = 0, IReadOnlyList<CheckCourse> allCourses = null)
         {
             List<CourseProblem> problems = new List<CourseProblem>();
             void Add(string text, PointF? at = null) => problems.Add(new CourseProblem { Text = text, At = at });
@@ -222,6 +228,21 @@ namespace PurplePen.Zones
                 }
             }
 
+            // Liquids about every few km: one drawn near the course, at a control or between controls.
+            if (mapScale > 0 && data.RadioRules.LiquidEveryKm > 0) {
+                CoursePositions positions = CoursePositions.Create(data, course, mapScale);
+                if (positions.TotalKm > 0) {
+                    List<CoursePositions> others = (allCourses ?? new[] { course })
+                        .Select(c => c == course ? positions : CoursePositions.Create(data, c, mapScale)).ToList();
+                    if (!others.Contains(positions))
+                        others.Add(positions);
+                    foreach (LiquidNeed need in RadioPlanner.LiquidNeeds(data, positions, others, data.RadioRules, mapScale)) {
+                        if (need.Existing == null)
+                            Add(RadioPlanner.MissingLiquidText(need), need.At);
+                    }
+                }
+            }
+
             // Tips: zones where controls should be placed, in this course's corridor, without a control.
             if (corridor != null) {
                 foreach (Zone zone in data.Zones.Where(z => z.Kind == ZoneKind.PreferControls && !z.IsLine && z.Points.Length >= 3)) {
@@ -262,8 +283,9 @@ namespace PurplePen.Zones
                 ? "Kartan har inga områden med symbol 520 (eller ingen OCAD- eller OOM-karta är laddad)."
                 : $"Kartan har {mapAreas} områden med symbol 520. Kortaste vägarna går runt dem och sträckor genom dem rapporteras.");
             sb.AppendLine();
-            foreach (CheckCourse course in courses) {
-                List<string> problems = Check(data, course, mapScale);
+            List<CheckCourse> courseList = courses.ToList();
+            foreach (CheckCourse course in courseList) {
+                List<string> problems = CheckDetailed(data, course, mapScale, courseList).Select(p => p.Text).ToList();
                 total += problems.Count;
                 List<DifficultyLevel> levels = data.LevelsOfCourse(course.CourseId);
                 string levelText = levels.Count == 1 ? " (" + ZoneInfo.LevelName(levels[0]) + ")" : "";

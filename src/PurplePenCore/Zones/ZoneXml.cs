@@ -111,6 +111,29 @@ namespace PurplePen.Zones
                 writer.WriteEndElement();
             }
 
+            if (!data.RadioRules.IsDefault) {
+                RadioRules r = data.RadioRules;
+                writer.WriteStartElement("radio-rules");
+                writer.WriteAttributeString("prewarning-min", XmlConvert.ToString(r.PrewarningMinMinutes));
+                writer.WriteAttributeString("prewarning-max", XmlConvert.ToString(r.PrewarningMaxMinutes));
+                writer.WriteAttributeString("max-prewarnings", XmlConvert.ToString(r.MaxPrewarnings));
+                writer.WriteAttributeString("radio-codes", r.RadioCodes ?? "");
+                writer.WriteAttributeString("prewarning-codes", r.PrewarningCodes ?? "");
+                writer.WriteAttributeString("liquid-every-km", XmlConvert.ToString(r.LiquidEveryKm));
+                writer.WriteAttributeString("liquid-search-km", XmlConvert.ToString(r.LiquidSearchKm));
+                foreach (RadioRuleGroup g in r.Groups) {
+                    writer.WriteStartElement("group");
+                    writer.WriteAttributeString("name", g.Name ?? "");
+                    writer.WriteAttributeString("classes", g.Classes ?? "");
+                    writer.WriteAttributeString("online1", g.Online1 ?? "");
+                    writer.WriteAttributeString("online2", g.Online2 ?? "");
+                    writer.WriteAttributeString("radio", g.Radio ?? "");
+                    writer.WriteAttributeString("prewarning-max", XmlConvert.ToString(g.PrewarningMaxMinutes));
+                    writer.WriteEndElement();
+                }
+                writer.WriteEndElement();
+            }
+
             if (!data.KmTime.IsDefault) {
                 writer.WriteStartElement("km-time");
                 writer.WriteAttributeString("reference-class", data.KmTime.ReferenceClass ?? KmTimeSettings.DefaultReferenceClass);
@@ -162,6 +185,7 @@ namespace PurplePen.Zones
                     case "class": ReadClass(reader, data); break;
                     case "km-time": ReadKmTime(reader, data); break;
                     case "manual-tape": ReadManualTape(reader, data); break;
+                    case "radio-rules": ReadRadioRules(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -261,6 +285,54 @@ namespace PurplePen.Zones
             reader.Skip();
             if (known)
                 data.Classes.Add(c);
+        }
+
+        static double DoubleAttr(XmlReader reader, string name, double defaultValue)
+        {
+            string text = reader.GetAttribute(name);
+            return text != null && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+                ? v : defaultValue;
+        }
+
+        static void ReadRadioRules(XmlReader reader, ZoneData data)
+        {
+            RadioRules d = new RadioRules();   // empty groups: those in the file are read
+            RadioRules r = new RadioRules {
+                PrewarningMinMinutes = DoubleAttr(reader, "prewarning-min", d.PrewarningMinMinutes),
+                PrewarningMaxMinutes = DoubleAttr(reader, "prewarning-max", d.PrewarningMaxMinutes),
+                MaxPrewarnings = IntAttr(reader, "max-prewarnings", d.MaxPrewarnings),
+                RadioCodes = reader.GetAttribute("radio-codes") ?? d.RadioCodes,
+                PrewarningCodes = reader.GetAttribute("prewarning-codes") ?? d.PrewarningCodes,
+                LiquidEveryKm = DoubleAttr(reader, "liquid-every-km", d.LiquidEveryKm),
+                LiquidSearchKm = DoubleAttr(reader, "liquid-search-km", d.LiquidSearchKm),
+            };
+            if (!reader.IsEmptyElement) {
+                reader.ReadStartElement();
+                while (reader.NodeType != XmlNodeType.EndElement && !reader.EOF) {
+                    if (reader.NodeType == XmlNodeType.Element && reader.Name == "group") {
+                        r.Groups.Add(new RadioRuleGroup {
+                            Name = reader.GetAttribute("name") ?? "",
+                            Classes = reader.GetAttribute("classes") ?? "",
+                            Online1 = reader.GetAttribute("online1") ?? "",
+                            Online2 = reader.GetAttribute("online2") ?? "",
+                            Radio = reader.GetAttribute("radio") ?? "",
+                            PrewarningMaxMinutes = DoubleAttr(reader, "prewarning-max", 3),
+                        });
+                        reader.Skip();
+                    }
+                    else if (reader.NodeType == XmlNodeType.Element) {
+                        reader.Skip();
+                    }
+                    else {
+                        reader.Read();
+                    }
+                }
+                reader.ReadEndElement();
+            }
+            else {
+                reader.Skip();
+            }
+            data.RadioRules = r;
         }
 
         static void ReadManualTape(XmlReader reader, ZoneData data)

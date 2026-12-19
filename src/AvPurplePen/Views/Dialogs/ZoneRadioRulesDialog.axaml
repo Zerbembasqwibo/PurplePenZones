@@ -1,0 +1,110 @@
+<!--
+    ZoneRadioRulesDialog.axaml (PurplePenZones fork)
+    The rules for radio, online, prewarning and liquid controls, stored in the event.
+    Data comes from ZoneRadioRulesDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:resx="using:AvPurplePen"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="900" d:DesignHeight="620"
+        x:Class="AvPurplePen.Views.ZoneRadioRulesDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneRadioRulesDialogViewModel"
+        Title="Regler för radio, förvarning och vätska"
+        Icon="/Assets/transparent.ico"
+        Width="900"
+        Height="620"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBox.cell">
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,0"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left" Content="Återställ förval" Command="{Binding ResetToDefaultCommand}"/>
+            <UniformGrid HorizontalAlignment="Right" Rows="1" ColumnSpacing="8">
+                <Button Content="{resx:Localize OKButton}" MinWidth="85" HorizontalContentAlignment="Center" IsDefault="True" Click="OkButton_Click"/>
+                <Button Content="{resx:Localize CancelButton}" MinWidth="85" HorizontalContentAlignment="Center" IsCancel="True" Click="CancelButton_Click"/>
+            </UniformGrid>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ErrorText}" Foreground="#C00000" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+        <ScrollViewer>
+            <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="Grupper av klasser med egna online- eller radiokontroller"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                           Text="Andel av banlängden i procent, t.ex. 20-30. Ett tal som 40 betyder ungefär 40 % (35–45). Tomt = ingen. Förvarning = högst så många minuter före mål för gruppens klasser."/>
+                <Grid ColumnDefinitions="150,6,*,6,80,6,80,6,70,6,80,6,80" Margin="0,4,0,0">
+                    <TextBlock Grid.Column="0" Text="Grupp" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Klasser" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="4" Text="Online 1 %" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="6" Text="Online 2 %" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="8" Text="Radio %" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="10" Text="Förv. min" FontWeight="SemiBold"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneRadioGroupRow">
+                            <Grid ColumnDefinitions="150,6,*,6,80,6,80,6,70,6,80,6,80" Margin="0,0,0,4">
+                                <TextBox Grid.Column="0" Classes="cell" Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="2" Classes="cell" Text="{Binding Classes, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="4" Classes="cell" Text="{Binding Online1, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="6" Classes="cell" Text="{Binding Online2, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="8" Classes="cell" Text="{Binding Radio, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="10" Classes="cell" Text="{Binding PrewarningMax, Mode=TwoWay}"/>
+                                <Button Grid.Column="12" Content="Ta bort" Command="{Binding RemoveCommand}" Height="32" MinHeight="32"
+                                        VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Lägg till grupp" Command="{Binding AddGroupCommand}" HorizontalAlignment="Left"/>
+
+                <TextBlock FontWeight="SemiBold" Text="Alla klasser" Margin="0,12,0,0"/>
+                <Grid ColumnDefinitions="260,6,90,6,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <TextBlock Grid.Row="0" Classes="label" Text="Förvarning, minuter före mål (från – till)"/>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6">
+                        <TextBox Classes="cell" Width="70" Text="{Binding PrewarningMin, Mode=TwoWay}"/>
+                        <TextBlock Classes="label" Text="–"/>
+                        <TextBox Classes="cell" Width="70" Text="{Binding PrewarningMax, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Classes="label" Text="Högsta antal förvarningskontroller"/>
+                    <TextBox Grid.Row="1" Grid.Column="2" Classes="cell" Text="{Binding MaxPrewarnings, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="2" Classes="label" Text="Kodsiffror för radiokontroller"/>
+                    <TextBox Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="3" Classes="cell" Text="{Binding RadioCodes, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="3" Classes="label" Text="Kodsiffror för förvarningskontroller"/>
+                    <TextBox Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="3" Classes="cell" Text="{Binding PrewarningCodes, Mode=TwoWay}"/>
+                </Grid>
+
+                <TextBlock FontWeight="SemiBold" Text="Vätska" Margin="0,12,0,0"/>
+                <Grid ColumnDefinitions="260,6,90,6,*" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Row="0" Classes="label" Text="Vätska ungefär var … km (0 = ingen kontroll)"/>
+                    <TextBox Grid.Row="0" Grid.Column="2" Classes="cell" Text="{Binding LiquidEveryKm, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="1" Classes="label" Text="Får ligga så många km före eller efter"/>
+                    <TextBox Grid.Row="1" Grid.Column="2" Classes="cell" Text="{Binding LiquidSearchKm, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="2" Classes="label" Text="Banan passerar väg inom (meter)"/>
+                    <TextBox Grid.Row="2" Grid.Column="2" Classes="cell" Text="{Binding RoadMeters, Mode=TwoWay}"/>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
