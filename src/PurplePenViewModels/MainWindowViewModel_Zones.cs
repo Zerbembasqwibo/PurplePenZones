@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -131,6 +132,12 @@ namespace PurplePen.ViewModels
         {
             if (controller == null) { return; }
 
+            // A walk to a start place is edited with the start places.
+            if (obj.Kind == ZoneObjectKind.StartRoute) {
+                await EditStartPlaces();
+                return;
+            }
+
             ZoneStore store = controller.GetEventDB().Zones;
             ZonePropertiesDialogViewModel? vm = ZonePropertiesDialogViewModel.Create(store.Data, obj, controller.MapScale);
             if (vm == null) { return; }
@@ -230,7 +237,13 @@ namespace PurplePen.ViewModels
             if (controller == null) { return; }
 
             EventDB eventDB = controller.GetEventDB();
-            ZoneStartPlacesDialogViewModel vm = ZoneStartPlacesDialogViewModel.Create(eventDB.Zones.Data, eventDB.GetEvent().mapScale);
+            List<(int, PointF, string)> starts = new List<(int, PointF, string)>();
+            foreach ((int controlId, PointF location) in ZoneFormatter.PurplePenStarts(eventDB)) {
+                string usedBy = string.Join(", ", QueryEvent.CoursesUsingControl(eventDB, new Id<ControlPoint>(controlId), true)
+                                                            .Select(id => eventDB.GetCourse(id).name));
+                starts.Add((controlId, location, usedBy));
+            }
+            ZoneStartPlacesDialogViewModel vm = ZoneStartPlacesDialogViewModel.Create(eventDB.Zones.Data, starts, eventDB.GetEvent().mapScale);
             if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
 
             UndoMgr undoMgr = controller.GetUndoMgr();
@@ -494,6 +507,16 @@ namespace PurplePen.ViewModels
                         return;
                 }
             }
+        }
+
+        /// <summary>The order to work in.</summary>
+        [RelayCommand]
+        private async Task ShowZoneWorkflow()
+        {
+            await Services.DialogService.ShowDialogAsync(new ZoneReportDialogViewModel {
+                Title = ZoneWorkflow.Title,
+                Text = ZoneWorkflow.Text,
+            });
         }
 
         /// <summary>Checks every course against the corridor of its color and against the zones.</summary>

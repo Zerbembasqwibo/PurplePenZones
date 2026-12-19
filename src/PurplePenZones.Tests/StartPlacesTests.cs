@@ -15,14 +15,13 @@ namespace PurplePenZones.Tests
         static PointF P(float x, float y) => new PointF(x, y);
         static PointF[] Rect(float x1, float y1, float x2, float y2) => new[] { P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2) };
 
-        // Arena 0–20 x 0–20 mm; start 1 at (20, 300): 280 mm = 2 800 m at 1:10 000, as the crow flies.
+        // Arena 0–20 x 0–20 mm; PurplePen start 2 at (20, 300): 280 mm = 2 800 m at 1:10 000, as the crow flies.
         static ZoneData Event()
         {
             ZoneData data = new ZoneData();
             data.Zones.Add(new Zone { Id = 1, Name = "Arena", Kind = ZoneKind.Arena, Points = Rect(0, 0, 20, 20) });
-            data.Terminals.Add(new CorridorTerminal { Id = 2, Location = P(20, 300), StartNumber = "1", Name = "Bagheera", StartClasses = "D21 Elit · H21 Elit" });
-            data.Terminals.Add(new CorridorTerminal { Id = 3, Location = P(10, 450), StartNumber = "2", Name = "Audi / Din Bil", StartClasses = "D21 · H50-1 · H50-2" });
-            data.Terminals.Add(new CorridorTerminal { Id = 4, Location = P(500, 500), IsFinish = true });
+            data.StartPlaces.Add(new StartPlace { ControlId = 2, Location = P(20, 300), Number = "1", Name = "Bagheera", Classes = "D21 Elit · H21 Elit" });
+            data.StartPlaces.Add(new StartPlace { ControlId = 3, Location = P(10, 450), Number = "2", Name = "Audi / Din Bil", Classes = "D21 · H50-1 · H50-2" });
             return data;
         }
 
@@ -39,8 +38,8 @@ namespace PurplePenZones.Tests
             CollectionAssert.AreEqual(new[] { "D21", "H50-1", "H50-2" }, StartPlaces.Entries("D21 · H50-1 · H50-2"));
 
             ZoneData data = Event();
-            Assert.AreEqual(3, StartPlaces.StartOf(data, "H50").Id);
-            Assert.AreEqual(2, StartPlaces.StartOf(data, "H21 Elit").Id);
+            Assert.AreEqual(3, StartPlaces.StartOf(data, "H50").ControlId);
+            Assert.AreEqual(2, StartPlaces.StartOf(data, "H21 Elit").ControlId);
             Assert.IsNull(StartPlaces.StartOf(data, "H21"));
         }
 
@@ -48,7 +47,7 @@ namespace PurplePenZones.Tests
         public void WalkFromTheArenaAndItsLimits()
         {
             ZoneData data = Event();
-            CorridorTerminal start1 = data.FindTerminal(2);
+            StartPlace start1 = data.FindStartPlace(2);
             PointF[] route = StartPlaces.RouteFor(data, start1);
             CollectionAssert.AreEqual(new[] { P(20, 20), P(20, 300) }, route);   // the arena's nearest edge point
 
@@ -88,15 +87,15 @@ namespace PurplePenZones.Tests
 
             Assert.AreEqual(1, data.FindEdge(walk, P(20, 150), 1));
             Assert.IsTrue(data.InsertCorner(walk, 1, P(60, 150)));
-            CollectionAssert.AreEqual(new[] { P(60, 150) }, data.FindTerminal(2).Via);
+            CollectionAssert.AreEqual(new[] { P(60, 150) }, data.FindStartPlace(2).Via);
             Assert.IsTrue(data.MoveCorner(walk, 1, P(70, 150)));
             Assert.IsFalse(data.MoveCorner(walk, 0, P(0, 0)));    // the ends follow the arena and the start
             Assert.IsFalse(data.MoveCorner(walk, 2, P(0, 0)));
             Assert.AreEqual(P(20, 20), data.GetPoints(walk)[0]);
 
             Assert.IsTrue(data.Remove(walk));
-            Assert.AreEqual(0, data.FindTerminal(2).Via.Count);
-            Assert.AreEqual(1, data.Terminals.Count(t => t.Id == 2));   // the start itself stays
+            Assert.AreEqual(0, data.FindStartPlace(2).Via.Count);
+            Assert.AreEqual(1, data.StartPlaces.Count(t => t.ControlId == 2));   // the start place itself stays
 
             // Zones get corners by their edges too.
             ZoneObjectRef arena = new ZoneObjectRef(ZoneObjectKind.Zone, 1);
@@ -109,8 +108,8 @@ namespace PurplePenZones.Tests
         public void StartPlacesAreSavedAndLoaded()
         {
             ZoneData data = Event();
-            data.FindTerminal(2).Via.Add(P(60.5F, 150.25F));
-            data.FindTerminal(2).OtherStagesMeters = 4200;
+            data.FindStartPlace(2).Via.Add(P(60.5F, 150.25F));
+            data.FindStartPlace(2).OtherStagesMeters = 4200;
             data.StartRules.MaxStagePercent = 25;
 
             StringBuilder sb = new StringBuilder();
@@ -121,16 +120,17 @@ namespace PurplePenZones.Tests
                 r.MoveToContent();
                 read = ZoneXml.Read(r);
             }
-            CorridorTerminal t = read.FindTerminal(2);
-            Assert.AreEqual("1", t.StartNumber);
-            Assert.AreEqual("D21 Elit · H21 Elit", t.StartClasses);
+            StartPlace t = read.FindStartPlace(2);
+            Assert.AreEqual("1", t.Number);
+            Assert.AreEqual("D21 Elit · H21 Elit", t.Classes);
             Assert.AreEqual(4200, t.OtherStagesMeters);
+            Assert.AreEqual(P(20, 300), t.Location);
             CollectionAssert.AreEqual(new[] { P(60.5F, 150.25F) }, t.Via);
             Assert.IsTrue(read.StartRules.SameAs(data.StartRules));
 
             ZoneData clone = data.Clone();
-            clone.FindTerminal(2).Via.Clear();
-            Assert.AreEqual(1, data.FindTerminal(2).Via.Count);
+            clone.FindStartPlace(2).Via.Clear();
+            Assert.AreEqual(1, data.FindStartPlace(2).Via.Count);
         }
 
         [TestMethod]
@@ -147,13 +147,14 @@ namespace PurplePenZones.Tests
             // Every class has a start place, except none.
             ZoneData data = new ZoneData();
             for (int i = 0; i < 10; ++i)
-                data.Terminals.Add(new CorridorTerminal { Id = i + 1, Location = P(i * 10, 0) });
-            data.Terminals[0].StartNumber = "3";
+                data.StartPlaces.Add(new StartPlace { ControlId = i + 1, Location = P(i * 10, 0) });
+            data.StartPlaces[0].Number = "3";
             Assert.AreEqual(9, StartPlaces.ApplyORingenStarts(data));   // 1–4, 6a–6c, 7, 8; 5 has no start of its own
-            Assert.AreEqual("", data.Terminals[9].StartNumber);
-            Assert.AreEqual("Chalmers", data.Terminals[0].Name);
-            Assert.AreEqual("1", data.Terminals[1].StartNumber);   // the others in order
-            Assert.AreEqual("Bagheera", data.Terminals[1].Name);
+            Assert.AreEqual("", data.StartPlaces[9].Number);
+            Assert.AreEqual("Chalmers", data.StartPlaces[0].Name);
+            Assert.AreEqual("1", data.StartPlaces[1].Number);   // the others in order
+            Assert.AreEqual("Bagheera", data.StartPlaces[1].Name);
+            CollectionAssert.AreEqual(new[] { "", "1", "2", "3", "4", "5", "6", "6a", "6b", "6c", "7", "8" }, StartPlaces.NumberChoices(data));
             foreach ((string name, DifficultyLevel level) in classes)
                 Assert.IsNotNull(StartPlaces.StartOf(data, name), name);
         }
@@ -165,15 +166,41 @@ namespace PurplePenZones.Tests
             data.Classes.Add(new ZoneClass { Id = 10, Name = "H21 Elit", CourseId = 7, Level = DifficultyLevel.Black });
             data.RadioRules.LiquidEveryKm = 0;
             CheckCourse course = new CheckCourse { CourseId = 7, Name = "Elit" };
-            course.Controls.Add(new CheckControl { Label = "Start", Kind = CheckControlKind.Start, Location = P(20, 300) });
+            course.Controls.Add(new CheckControl { Label = "Start", Kind = CheckControlKind.Start, Location = P(20, 300), ControlId = 2 });
             course.Controls.Add(new CheckControl { Label = "Mål", Kind = CheckControlKind.Finish, Location = P(20, 310) });
             course.Legs.Add((0, 1));
             List<string> StartProblems() => ZoneValidation.Check(data, course, 10000).Where(t => t.Contains("ska starta")).ToList();
             Assert.AreEqual(0, StartProblems().Count);
 
-            course.Controls[0].Location = P(10, 450);   // at start 2
-            CollectionAssert.AreEqual(new[] { "H21 Elit ska starta vid Start 1 Bagheera, men banan startar på en annan plats." }, StartProblems());
+            course.Controls[0].ControlId = 3;   // at start 2
+            CollectionAssert.AreEqual(new[] { "H21 Elit ska starta vid Start 1 Bagheera, men banan startar vid Start 2 Audi / Din Bil." }, StartProblems());
             StringAssert.Contains(ZoneValidation.Report(data, new[] { course }, 10000), "\u2713 Start 1 Bagheera:");
+        }
+
+        [TestMethod]
+        public void SyncFollowsPurplePenStartsAndMovesOldData()
+        {
+            ZoneData data = Event();
+            // An old start place on a corridor start, 20 m from PurplePen start 7.
+            data.Terminals.Add(new CorridorTerminal { Id = 9, Location = P(302, 0), StartNumber = "3", Name = "Chalmers", StartClasses = "D15", Via = { P(100, 50) } });
+            Assert.IsTrue(data.Terminals[0].HasOldStartPlace);
+
+            // PurplePen has start 2 (moved), start 7 (new); start 3 is gone.
+            bool changed = StartPlaces.Sync(data, new[] { (2, P(25, 300)), (7, P(300, 0)) }, 5);
+            Assert.IsTrue(changed);
+            CollectionAssert.AreEqual(new[] { 2, 7 }, data.StartPlaces.Select(s => s.ControlId).ToArray());
+            Assert.AreEqual(P(25, 300), data.FindStartPlace(2).Location);
+            StartPlace moved = data.FindStartPlace(7);
+            Assert.AreEqual("3", moved.Number);
+            Assert.AreEqual("Chalmers", moved.Name);
+            Assert.AreEqual("D15", moved.Classes);
+            Assert.AreEqual(1, moved.Via.Count);
+            Assert.IsFalse(data.Terminals[0].HasOldStartPlace);
+
+            Assert.IsFalse(StartPlaces.Sync(data, new[] { (2, P(25, 300)), (7, P(300, 0)) }, 5));   // nothing new
+            StartPlaces.UpdateLocations(data, new[] { (7, P(310, 0)) });
+            Assert.AreEqual(P(310, 0), data.FindStartPlace(7).Location);
+            Assert.AreEqual(7, StartPlaces.At(data, P(311, 1), 5).ControlId);
         }
 
         [TestMethod]
@@ -187,7 +214,7 @@ namespace PurplePenZones.Tests
             StringAssert.Contains(label.Text, "Bagheera \u00b7 2");
             Assert.AreEqual(ZoneDrawing.StartWalkColor, label.Color);
 
-            data.FindTerminal(3).Location = P(10, 700);   // 6 800 m: far more than 30 % of 10 000 m
+            data.FindStartPlace(3).Location = P(10, 700);   // 6 800 m: far more than 30 % of 10 000 m
             label = ZoneDrawing.CreateLabels(data, 10000, new ParkingSettings()).Single(l => l.Text.StartsWith("Start 2"));
             Assert.AreEqual(ZoneDrawing.WarningColor, label.Color);
 

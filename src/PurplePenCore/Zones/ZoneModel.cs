@@ -7,6 +7,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 
+using Zones_StartPlaces = PurplePen.Zones.StartPlaces;
+
 namespace PurplePen.Zones
 {
     /// <summary>
@@ -182,22 +184,47 @@ namespace PurplePen.Zones
         public int ControlPointId;   // 0 if not tied to a control point of the event
         public string Name = "";
 
-        // A start that is a start place of the event ("Start 3", Chalmers): its number, the classes
-        // that start there, and the walk from the arena, drawn through the bend points in Via
-        // (none: as the crow flies). OtherStagesMeters is the walk to this start on the other
-        // stages of the week, for checking the week's total; null if not known.
+        // Start place data from an earlier version, where start places were corridor starts. Only
+        // read, so it can be moved to the nearest PurplePen start (StartPlaces.Sync); never written.
         public string StartNumber = "";
         public string StartClasses = "";
         public List<PointF> Via = new List<PointF>();
         public double? OtherStagesMeters;
 
-        public bool IsStartPlace => !IsFinish && !string.IsNullOrWhiteSpace(StartNumber);
+        public bool HasOldStartPlace => !IsFinish && (!string.IsNullOrWhiteSpace(StartNumber) || !string.IsNullOrWhiteSpace(StartClasses));
 
         public CorridorTerminal Clone()
         {
             CorridorTerminal t = (CorridorTerminal)MemberwiseClone();
             t.Via = new List<PointF>(Via);
             return t;
+        }
+    }
+
+    /// <summary>
+    /// A start place of the event: one of PurplePen's own starts (a control of kind start), with
+    /// its number ("3", "6a"), name (Chalmers), the classes that start there, and the walk from the
+    /// arena drawn through the bend points in Via (none: as the crow flies). OtherStagesMeters is
+    /// the walk to this start on the other stages of the week; null if not known. Location is the
+    /// start's place on the map, kept up to date from the event.
+    /// </summary>
+    public class StartPlace
+    {
+        public int ControlId;
+        public string Number = "";
+        public string Name = "";
+        public string Classes = "";
+        public List<PointF> Via = new List<PointF>();
+        public double? OtherStagesMeters;
+        public PointF Location;
+
+        public bool HasNumber => !string.IsNullOrWhiteSpace(Number);
+
+        public StartPlace Clone()
+        {
+            StartPlace s = (StartPlace)MemberwiseClone();
+            s.Via = new List<PointF>(Via);
+            return s;
         }
     }
 
@@ -309,9 +336,12 @@ namespace PurplePen.Zones
         public List<Facility> Facilities = new List<Facility>();
         public RadioRules RadioRules = RadioRules.CreateDefault();
         public StartPlaceRules StartRules = StartPlaceRules.CreateDefault();
+        public List<StartPlace> StartPlaces = new List<StartPlace>();
 
         public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault
-                               && ManualTape.Count == 0 && Facilities.Count == 0 && RadioRules.IsDefault && StartRules.IsDefault;
+                               && ManualTape.Count == 0 && Facilities.Count == 0 && RadioRules.IsDefault && StartRules.IsDefault && StartPlaces.Count == 0;
+
+        public StartPlace FindStartPlace(int controlId) => StartPlaces.FirstOrDefault(s => s.ControlId == controlId);
 
         /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
         public List<DifficultyLevel> LevelsOfCourse(int courseId)
@@ -403,10 +433,10 @@ namespace PurplePen.Zones
                 return new ZoneObjectRef(ZoneObjectKind.Terminal, terminal.Id);
 
             // The walk from the arena to a start place.
-            foreach (CorridorTerminal t in Terminals.Where(t => t.IsStartPlace)) {
-                PointF[] route = StartPlaces.RouteFor(this, t);
+            foreach (StartPlace sp in StartPlaces.Where(s => s.HasNumber)) {
+                PointF[] route = Zones_StartPlaces.RouteFor(this, sp);
                 if (route != null && Enumerable.Range(0, route.Length - 1).Any(i => ZoneGeometry.DistanceToSegment(point, route[i], route[i + 1]) <= tolerance))
-                    return new ZoneObjectRef(ZoneObjectKind.StartRoute, t.Id);
+                    return new ZoneObjectRef(ZoneObjectKind.StartRoute, sp.ControlId);
             }
 
             if (includeFacilities) {
@@ -456,8 +486,8 @@ namespace PurplePen.Zones
                     Facility f = FindFacility(obj.Id);
                     return f == null ? null : new[] { f.Location };
                 case ZoneObjectKind.StartRoute:
-                    CorridorTerminal st = FindTerminal(obj.Id);
-                    return st == null ? null : StartPlaces.RouteFor(this, st);
+                    StartPlace st = FindStartPlace(obj.Id);
+                    return st == null ? null : Zones_StartPlaces.RouteFor(this, st);
                 default:
                     return null;
             }
@@ -488,7 +518,7 @@ namespace PurplePen.Zones
                     return true;
                 }
                 case ZoneObjectKind.StartRoute: {
-                    CorridorTerminal t = FindTerminal(obj.Id);
+                    StartPlace t = FindStartPlace(obj.Id);
                     if (t == null || index < 1 || index > t.Via.Count + 1) return false;
                     t.Via.Insert(index - 1, location);
                     return true;
@@ -565,7 +595,7 @@ namespace PurplePen.Zones
                     return true;
                 case ZoneObjectKind.StartRoute:
                     // Only the bend points move; the ends follow the arena and the start.
-                    CorridorTerminal st = FindTerminal(obj.Id);
+                    StartPlace st = FindStartPlace(obj.Id);
                     if (st == null || index < 1 || index > st.Via.Count) return false;
                     st.Via[index - 1] = newLocation;
                     return true;
@@ -594,7 +624,7 @@ namespace PurplePen.Zones
                     return Facilities.RemoveAll(f => f.Id == obj.Id) > 0;
                 case ZoneObjectKind.StartRoute:
                     // Removing the walk makes it straight again (as the crow flies).
-                    CorridorTerminal st = FindTerminal(obj.Id);
+                    StartPlace st = FindStartPlace(obj.Id);
                     if (st == null) return false;
                     st.Via.Clear();
                     return true;
@@ -623,6 +653,7 @@ namespace PurplePen.Zones
             d.Facilities = Facilities.Select(f => f.Clone()).ToList();
             d.RadioRules = RadioRules.Clone();
             d.StartRules = StartRules.Clone();
+            d.StartPlaces = StartPlaces.Select(s => s.Clone()).ToList();
             return d;
         }
     }

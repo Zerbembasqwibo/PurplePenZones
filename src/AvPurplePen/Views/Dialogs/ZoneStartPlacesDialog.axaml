@@ -50,15 +50,25 @@
 
         <ScrollViewer>
             <StackPanel Spacing="4">
-                <TextBlock TextWrapping="Wrap"
-                           Text="Varje start för stråk med ett startnummer är en startplats. Vägen mäts från arenans närmaste kant till starten, som fågelvägen tills du drar i linjen på kartan (Ändra form) och lägger till brytpunkter. Klasser skrivs med · eller komma emellan; H50-1 och H50-2 räknas som H50."/>
+                <Border BorderBrush="#A0A0A0" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,6">
+                    <StackPanel Spacing="2">
+                        <TextBlock FontWeight="SemiBold" Text="Så här gör du"/>
+                        <TextBlock TextWrapping="Wrap" Text="1. Lägg ut PurplePens vanliga starter (Lägg till › Start) – en för varje startplats. Varje start blir en rad här."/>
+                        <TextBlock TextWrapping="Wrap" Text="2. Rita en zon av typen Arena (Zoner och stråk › Zon). Vägen till starterna mäts från arenans närmaste kant."/>
+                        <TextBlock TextWrapping="Wrap" Text="3. Välj startnummer på varje rad, eller tryck Fyll i O-Ringens startplatser. Raden ovanför fälten visar vilka banor som börjar vid starten."/>
+                        <TextBlock TextWrapping="Wrap" Text="4. Lägg upp klasser i Klasser och färger och koppla dem till banor. Kontrollera banor varnar om en klass bana börjar vid fel start."/>
+                        <TextBlock TextWrapping="Wrap" Text="5. Böj vägen på kartan om den inte går fågelvägen: Ändra form, dra i den streckade linjen."/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="Klasser skrivs med · eller komma och mellanslag emellan. H50-1 och H50-2 räknas som H50. Hela arbetsgången finns under Zoner och stråk › Arbetsgång."/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding MovedText}" TextWrapping="Wrap" Foreground="#1F6FD0"/>
                 <TextBlock IsVisible="{Binding HasNoStarts}" Classes="warning"
-                           Text="Det finns inga starter för stråk. Lägg ut dem först (Zoner och stråk › Start för stråk)."/>
+                           Text="Evenemanget har inga starter än. Lägg till dem i PurplePen (Lägg till › Start) och öppna dialogen igen."/>
                 <TextBlock IsVisible="{Binding HasNoArena}" Classes="warning"
                            Text="Det finns ingen arena-zon, så vägen till starterna kan inte mätas. Rita en zon av typen Arena."/>
                 <Button Content="Fyll i O-Ringens startplatser" Command="{Binding FillORingenStartsCommand}" HorizontalAlignment="Left" Margin="0,4,0,4"/>
 
-                <Grid ColumnDefinitions="60,6,150,6,*,6,90,6,240,6,90">
+                <Grid ColumnDefinitions="70,6,150,6,*,6,90,6,240,6,90">
                     <TextBlock Grid.Column="0" Text="Nr" FontWeight="SemiBold"/>
                     <TextBlock Grid.Column="2" Text="Namn" FontWeight="SemiBold"/>
                     <TextBlock Grid.Column="4" Text="Klasser" FontWeight="SemiBold"/>
@@ -68,13 +78,15 @@
                 <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ZoneStartPlaceRow">
-                            <Grid ColumnDefinitions="60,6,150,6,*,6,90,6,240,6,90" Margin="0,0,0,6">
-                                <TextBox Grid.Column="0" Classes="cell" Text="{Binding Number, Mode=TwoWay}"/>
-                                <TextBox Grid.Column="2" Classes="cell" Text="{Binding Name, Mode=TwoWay}"/>
-                                <TextBox Grid.Column="4" Classes="cell" Text="{Binding Classes, Mode=TwoWay}"/>
-                                <TextBox Grid.Column="6" Classes="cell" Text="{Binding OtherStages, Mode=TwoWay}"/>
-                                <TextBlock Grid.Column="8" Classes="cell" Classes.warning="{Binding IsTooLong}" Text="{Binding WalkText}"/>
-                                <Button Grid.Column="10" Content="Fågelväg" Command="{Binding StraightenCommand}" Height="32" MinHeight="32"
+                            <Grid ColumnDefinitions="70,6,150,6,*,6,90,6,240,6,90" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
+                                <TextBlock Grid.Row="0" Grid.ColumnSpan="11" Text="{Binding UsedBy}" Opacity="0.75" FontSize="12" Margin="0,0,0,2"/>
+                                <ComboBox Grid.Row="1" Grid.Column="0" Height="32" VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding NumberChoices}" SelectedIndex="{Binding NumberIndex, Mode=TwoWay}"/>
+                                <TextBox Grid.Row="1" Grid.Column="2" Classes="cell" Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBox Grid.Row="1" Grid.Column="4" Classes="cell" Text="{Binding Classes, Mode=TwoWay}"/>
+                                <TextBox Grid.Row="1" Grid.Column="6" Classes="cell" Text="{Binding OtherStages, Mode=TwoWay}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="8" Classes="cell" Classes.warning="{Binding IsTooLong}" Text="{Binding WalkText}"/>
+                                <Button Grid.Row="1" Grid.Column="10" Content="Fågelväg" Command="{Binding StraightenCommand}" Height="32" MinHeight="32"
                                         VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                             </Grid>
                         </DataTemplate>

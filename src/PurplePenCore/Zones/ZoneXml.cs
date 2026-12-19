@@ -47,7 +47,7 @@ namespace PurplePen.Zones
                 if (t.OtherStagesMeters.HasValue)
                     writer.WriteAttributeString("other-stages-m", XmlConvert.ToString(t.OtherStagesMeters.Value));
                 if (t.Via.Count > 0)
-                    writer.WriteAttributeString("via", string.Join(" ", t.Via.Select(p => XmlConvert.ToString(p.X) + "," + XmlConvert.ToString(p.Y))));
+                    writer.WriteAttributeString("via", WritePoints(t.Via));
                 writer.WriteEndElement();
             }
 
@@ -117,6 +117,24 @@ namespace PurplePen.Zones
                 writer.WriteAttributeString("description", item.Description ?? "");
                 writer.WriteAttributeString("tape", item.TapeType ?? "");
                 writer.WriteAttributeString("meters", XmlConvert.ToString(item.Meters));
+                writer.WriteEndElement();
+            }
+
+            foreach (StartPlace sp in data.StartPlaces) {
+                writer.WriteStartElement("start-place");
+                writer.WriteAttributeString("control", XmlConvert.ToString(sp.ControlId));
+                writer.WriteAttributeString("x", XmlConvert.ToString(sp.Location.X));
+                writer.WriteAttributeString("y", XmlConvert.ToString(sp.Location.Y));
+                if (!string.IsNullOrWhiteSpace(sp.Number))
+                    writer.WriteAttributeString("number", sp.Number);
+                if (!string.IsNullOrWhiteSpace(sp.Name))
+                    writer.WriteAttributeString("name", sp.Name);
+                if (!string.IsNullOrWhiteSpace(sp.Classes))
+                    writer.WriteAttributeString("classes", sp.Classes);
+                if (sp.OtherStagesMeters.HasValue)
+                    writer.WriteAttributeString("other-stages-m", XmlConvert.ToString(sp.OtherStagesMeters.Value));
+                if (sp.Via.Count > 0)
+                    writer.WriteAttributeString("via", WritePoints(sp.Via));
                 writer.WriteEndElement();
             }
 
@@ -208,6 +226,7 @@ namespace PurplePen.Zones
                     case "manual-tape": ReadManualTape(reader, data); break;
                     case "radio-rules": ReadRadioRules(reader, data); break;
                     case "start-rules": ReadStartRules(reader, data); break;
+                    case "start-place": ReadStartPlace(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -229,18 +248,45 @@ namespace PurplePen.Zones
             string other = reader.GetAttribute("other-stages-m");
             if (other != null && double.TryParse(other, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double meters) && meters >= 0)
                 t.OtherStagesMeters = meters;
-            string via = reader.GetAttribute("via");
-            if (!string.IsNullOrWhiteSpace(via)) {
-                foreach (string pair in via.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
-                    string[] xy = pair.Split(',');
-                    if (xy.Length == 2 &&
-                        float.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
-                        float.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
-                        t.Via.Add(new PointF(x, y));
-                }
-            }
+            t.Via = ReadPoints(reader.GetAttribute("via"));
             reader.Skip();
             data.Terminals.Add(t);
+        }
+
+        static string WritePoints(IEnumerable<PointF> points)
+            => string.Join(" ", points.Select(p => XmlConvert.ToString(p.X) + "," + XmlConvert.ToString(p.Y)));
+
+        static List<PointF> ReadPoints(string text)
+        {
+            List<PointF> points = new List<PointF>();
+            if (string.IsNullOrWhiteSpace(text))
+                return points;
+            foreach (string pair in text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
+                string[] xy = pair.Split(',');
+                if (xy.Length == 2 &&
+                    float.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+                    float.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                    points.Add(new PointF(x, y));
+            }
+            return points;
+        }
+
+        static void ReadStartPlace(XmlReader reader, ZoneData data)
+        {
+            StartPlace sp = new StartPlace {
+                ControlId = IntAttr(reader, "control", 0),
+                Location = new PointF(FloatAttr(reader, "x"), FloatAttr(reader, "y")),
+                Number = reader.GetAttribute("number") ?? "",
+                Name = reader.GetAttribute("name") ?? "",
+                Classes = reader.GetAttribute("classes") ?? "",
+                Via = ReadPoints(reader.GetAttribute("via")),
+            };
+            string other = reader.GetAttribute("other-stages-m");
+            if (other != null && double.TryParse(other, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double meters) && meters >= 0)
+                sp.OtherStagesMeters = meters;
+            reader.Skip();
+            if (sp.ControlId != 0)
+                data.StartPlaces.Add(sp);
         }
 
         static void ReadFacility(XmlReader reader, ZoneData data)

@@ -1,7 +1,8 @@
 // Zones and corridors for PurplePen (PurplePenZones fork).
 // Start places: which classes start where, and the walk from the arena to each start.
 //
-// A start place is a start (CorridorTerminal) with a number ("1", "6a") and a list of classes.
+// A start place is one of PurplePen's own starts (a control of kind start) with a number
+// ("1", "6a"), a name and a list of classes. A course for a class must begin at that start.
 // The walk is measured from the nearest edge of an arena zone to the start, as the crow flies
 // unless bend points have been added. Each start number has a recommended maximum walk for the
 // whole week, and no single stage may be more than a share (30 %) of it.
@@ -62,7 +63,7 @@ namespace PurplePen.Zones
     /// <summary>How the walk to one start place measures up.</summary>
     public class StartWalk
     {
-        public CorridorTerminal Start;
+        public StartPlace Start;
         public PointF[] Route;           // null without an arena zone
         public double Meters;
         public double? MaxStageMeters, MaxWeekMeters;
@@ -75,15 +76,15 @@ namespace PurplePen.Zones
         static readonly CultureInfo swedish = CultureInfo.GetCultureInfo("sv-SE");
 
         /// <summary>"Start 3 Chalmers" or "Start 3".</summary>
-        public static string Title(CorridorTerminal t)
-            => "Start " + t.StartNumber.Trim() + (string.IsNullOrWhiteSpace(t.Name) ? "" : " " + t.Name.Trim());
+        public static string Title(StartPlace s)
+            => "Start " + s.Number.Trim() + (string.IsNullOrWhiteSpace(s.Name) ? "" : " " + s.Name.Trim());
 
         /// <summary>
         /// The walk from the arena to a start: from the nearest point on the edge of an arena zone
         /// (to the first bend point, or to the start), through the bend points, to the start.
         /// Null if there is no arena zone.
         /// </summary>
-        public static PointF[] RouteFor(ZoneData data, CorridorTerminal start)
+        public static PointF[] RouteFor(ZoneData data, StartPlace start)
         {
             List<Zone> arenas = data.Zones.Where(z => z.Kind == ZoneKind.Arena && !z.IsLine && z.Points.Length >= 3).ToList();
             if (arenas.Count == 0)
@@ -104,13 +105,13 @@ namespace PurplePen.Zones
             return route.ToArray();
         }
 
-        public static StartWalk Walk(ZoneData data, CorridorTerminal start, double mapScale)
+        public static StartWalk Walk(ZoneData data, StartPlace start, double mapScale)
         {
             StartWalk w = new StartWalk { Start = start, Route = RouteFor(data, start) };
             if (w.Route != null && mapScale > 0)
                 w.Meters = ZoneGeometry.MapMmToMeters(ZoneGeometry.PolylineLength(w.Route), mapScale);
-            w.MaxWeekMeters = data.StartRules.MaxWeekFor(start.StartNumber);
-            w.MaxStageMeters = data.StartRules.MaxStageFor(start.StartNumber);
+            w.MaxWeekMeters = data.StartRules.MaxWeekFor(start.Number);
+            w.MaxStageMeters = data.StartRules.MaxStageFor(start.Number);
             w.TooLong = w.Route != null && w.MaxStageMeters.HasValue && w.Meters > w.MaxStageMeters.Value;
             w.WeekTooLong = w.Route != null && w.MaxWeekMeters.HasValue && start.OtherStagesMeters.HasValue &&
                             w.Meters + start.OtherStagesMeters.Value > w.MaxWeekMeters.Value;
@@ -118,7 +119,7 @@ namespace PurplePen.Zones
         }
 
         public static List<StartWalk> Walks(ZoneData data, double mapScale)
-            => data.Terminals.Where(t => t.IsStartPlace).OrderBy(t => t.StartNumber, StringComparer.OrdinalIgnoreCase).Select(t => Walk(data, t, mapScale)).ToList();
+            => data.StartPlaces.Where(s => s.HasNumber).OrderBy(s => s.Number, StringComparer.OrdinalIgnoreCase).Select(s => Walk(data, s, mapScale)).ToList();
 
         static string M(double meters) => Math.Round(meters / 10) * 10 == 0 ? "0 m" : (Math.Round(meters / 10) * 10).ToString("N0", swedish) + " m";
 
@@ -164,8 +165,8 @@ namespace PurplePen.Zones
         }
 
         /// <summary>The start place of a class, or null.</summary>
-        public static CorridorTerminal StartOf(ZoneData data, string className)
-            => data.Terminals.FirstOrDefault(t => t.IsStartPlace && Entries(t.StartClasses).Any(e => ClassMatches(e, className)));
+        public static StartPlace StartOf(ZoneData data, string className)
+            => data.StartPlaces.FirstOrDefault(s => Entries(s.Classes).Any(e => ClassMatches(e, className)));
 
         /// <summary>
         /// The classes of a start's list, separated by "·", ";", a new line or a comma with a space
@@ -235,44 +236,119 @@ namespace PurplePen.Zones
             return list;
         }
 
+        /// <summary>The start numbers to choose from: O-Ringen's, and those of the limits.</summary>
+        public static List<string> NumberChoices(ZoneData data)
+        {
+            List<string> numbers = new List<string> { "" };
+            foreach (string n in ORingenStarts().Select(x => x.number).Concat(data.StartRules.MaxWeekMeters.Select(m => m.number)).Concat(new[] { "5" }))
+                if (!numbers.Contains(n, StringComparer.OrdinalIgnoreCase)) numbers.Add(n);
+            return numbers.OrderBy(n => n.Length == 0 ? -1 : int.TryParse(new string(n.TakeWhile(char.IsDigit).ToArray()), out int v) ? v : 99)
+                          .ThenBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
         /// <summary>
-        /// Gives the starts of the event O-Ringen's names and classes, by start number. Starts
-        /// without a number get the numbers in order, first the lowest. Returns how many were filled.
+        /// Gives the start places O-Ringen's names and classes, by start number. Start places without a
+        /// number get the free numbers in order. Returns how many were filled.
         /// </summary>
         public static int ApplyORingenStarts(ZoneData data)
         {
             List<(string number, string name, string classes)> template = ORingenStarts();
-            List<CorridorTerminal> starts = data.Terminals.Where(t => !t.IsFinish).ToList();
-            HashSet<string> used = new HashSet<string>(starts.Where(t => t.IsStartPlace).Select(t => t.StartNumber.Trim()), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> used = new HashSet<string>(data.StartPlaces.Where(s => s.HasNumber).Select(s => s.Number.Trim()), StringComparer.OrdinalIgnoreCase);
             Queue<string> free = new Queue<string>(template.Select(x => x.number).Where(n => !used.Contains(n)));
-            foreach (CorridorTerminal t in starts.Where(t => !t.IsStartPlace)) {
+            foreach (StartPlace s in data.StartPlaces.Where(s => !s.HasNumber)) {
                 if (free.Count == 0) break;
-                t.StartNumber = free.Dequeue();
+                s.Number = free.Dequeue();
             }
             int filled = 0;
-            foreach (CorridorTerminal t in starts.Where(t => t.IsStartPlace)) {
-                (string number, string name, string classes) match = template.FirstOrDefault(x => string.Equals(x.number, t.StartNumber.Trim(), StringComparison.OrdinalIgnoreCase));
+            foreach (StartPlace s in data.StartPlaces.Where(s => s.HasNumber)) {
+                (string number, string name, string classes) match = template.FirstOrDefault(x => string.Equals(x.number, s.Number.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (match.number == null)
                     continue;
-                t.Name = match.name;
-                t.StartClasses = match.classes;
+                s.Name = match.name;
+                s.Classes = match.classes;
                 ++filled;
             }
             return filled;
         }
 
-        /// <summary>A course's start place problem: its classes start at a start place it doesn't start from.</summary>
+        /// <summary>
+        /// Brings the start places in step with PurplePen's starts: one for each start (in the order
+        /// given), with its place on the map; start places whose start is gone are dropped. Start place
+        /// data that an earlier version kept on corridor starts is moved to the nearest PurplePen start
+        /// within nearMm that has none yet. Returns true if anything changed.
+        /// </summary>
+        public static bool Sync(ZoneData data, IEnumerable<(int controlId, PointF location)> purplePenStarts, double nearMm)
+        {
+            bool changed = false;
+            List<(int controlId, PointF location)> starts = purplePenStarts.ToList();
+            List<StartPlace> places = new List<StartPlace>();
+            foreach ((int id, PointF location) in starts) {
+                StartPlace sp = data.FindStartPlace(id);
+                if (sp == null) {
+                    sp = new StartPlace { ControlId = id, Location = location };
+                    changed = true;
+                }
+                else if (sp.Location != location) {
+                    sp.Location = location;
+                    changed = true;
+                }
+                places.Add(sp);
+            }
+            if (places.Count != data.StartPlaces.Count || places.Except(data.StartPlaces).Any())
+                changed = true;
+            data.StartPlaces = places;
+
+            // Move start places from corridor starts (earlier version).
+            foreach (CorridorTerminal t in data.Terminals.Where(t => t.HasOldStartPlace)) {
+                StartPlace target = places.Where(p => !p.HasNumber && string.IsNullOrWhiteSpace(p.Classes) && ZoneGeometry.Distance(p.Location, t.Location) <= nearMm)
+                                          .OrderBy(p => ZoneGeometry.Distance(p.Location, t.Location)).FirstOrDefault();
+                if (target == null)
+                    continue;
+                target.Number = t.StartNumber;
+                target.Name = string.IsNullOrWhiteSpace(target.Name) ? t.Name : target.Name;
+                target.Classes = t.StartClasses;
+                target.Via = new List<PointF>(t.Via);
+                target.OtherStagesMeters = t.OtherStagesMeters;
+                t.StartNumber = t.StartClasses = "";
+                t.Via.Clear();
+                t.OtherStagesMeters = null;
+                changed = true;
+            }
+            return changed;
+        }
+
+        /// <summary>Keeps the start places' places on the map up to date (they follow PurplePen's starts). Not undoable: it's only a copy.</summary>
+        public static void UpdateLocations(ZoneData data, IEnumerable<(int controlId, PointF location)> purplePenStarts)
+        {
+            foreach ((int id, PointF location) in purplePenStarts) {
+                StartPlace sp = data.FindStartPlace(id);
+                if (sp != null)
+                    sp.Location = location;
+            }
+        }
+
+        /// <summary>A course's start place problem: its classes start at another start place than the course does.</summary>
         public static IEnumerable<(string text, PointF at)> CheckCourseStart(ZoneData data, CheckCourse course, double mapScale)
         {
             CheckControl start = course.Controls.FirstOrDefault(c => c.Kind == CheckControlKind.Start);
             if (start == null || course.CourseId == 0)
                 yield break;
-            double nearMm = mapScale > 0 ? 50 * 1000 / mapScale : 5;   // within 50 m counts as the same place
             foreach (ZoneClass c in data.Classes.Where(c => c.CourseId == course.CourseId)) {
-                CorridorTerminal place = StartOf(data, c.Name);
-                if (place != null && ZoneGeometry.Distance(place.Location, start.Location) > nearMm)
-                    yield return ($"{c.Name} ska starta vid {Title(place)}, men banan startar på en annan plats.", start.Location);
+                StartPlace place = StartOf(data, c.Name);
+                if (place == null)
+                    continue;
+                bool same = start.ControlId != 0 ? start.ControlId == place.ControlId : ZoneGeometry.Distance(place.Location, start.Location) < 0.5;
+                if (!same) {
+                    StartPlace actual = data.FindStartPlace(start.ControlId);
+                    string where = actual != null && actual.HasNumber ? $"vid {Title(actual)}" : "vid en annan start";
+                    yield return ($"{c.Name} ska starta vid {Title(place)}, men banan startar {where}.", start.Location);
+                }
             }
         }
+
+        /// <summary>The start place at (or very near) a corridor start, for showing in its information.</summary>
+        public static StartPlace At(ZoneData data, PointF location, double nearMm)
+            => data.StartPlaces.Where(s => s.HasNumber && ZoneGeometry.Distance(s.Location, location) <= nearMm)
+                               .OrderBy(s => ZoneGeometry.Distance(s.Location, location)).FirstOrDefault();
     }
 }

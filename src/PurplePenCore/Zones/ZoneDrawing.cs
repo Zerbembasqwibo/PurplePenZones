@@ -142,8 +142,8 @@ namespace PurplePen.Zones
 
             // The walk from the arena to each start place.
             if (options.ShowStartWalks) {
-                foreach (CorridorTerminal t in data.Terminals.Where(t => t.IsStartPlace)) {
-                    PointF[] route = StartPlaces.RouteFor(data, t);
+                foreach (StartPlace sp in data.StartPlaces.Where(s => s.HasNumber)) {
+                    PointF[] route = StartPlaces.RouteFor(data, sp);
                     if (route != null)
                         lines.Add(new ZoneDrawingLine { Points = route, Color = StartWalkColor, Width = 0.35F, Dashed = true, DashLength = 2.0F, GapLength = 0.8F });
                 }

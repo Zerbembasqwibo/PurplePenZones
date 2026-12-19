@@ -424,6 +424,7 @@
                     </NativeMenuItem>
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Översikt över zoner och stråk…" Command="{Binding ShowZoneOverviewCommand}"/>
+                    <NativeMenuItem Header="Arbetsgång…" Command="{Binding ShowZoneWorkflowCommand}"/>
                     <NativeMenuItem Header="Ändra form på zon eller stråk…" Command="{Binding EditZoneShapesCommand}"/>
                     <NativeMenuItem Header="Egenskaper för zon eller stråk…" Command="{Binding EditZonePropertiesCommand}"/>
                     <NativeMenuItem Header="Ta bort zon, stråk, start, mål eller funktionsplats…" Command="{Binding DeleteZoneObjectCommand}"/>

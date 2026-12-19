@@ -145,7 +145,7 @@ namespace PurplePen.Zones
                     if (f == null) return "";
                     return !string.IsNullOrWhiteSpace(f.Name) ? f.Name : FacilityKindName(f.Kind);
                 case ZoneObjectKind.StartRoute:
-                    CorridorTerminal st = data.FindTerminal(obj.Id);
+                    StartPlace st = data.FindStartPlace(obj.Id);
                     return st == null ? "" : "Väg till " + StartPlaces.Title(st);
                 default:
                     return "";
@@ -258,20 +258,19 @@ namespace PurplePen.Zones
                     List<string> users = data.Corridors.Where(c => c.StartIds.Contains(t.Id) || c.FinishIds.Contains(t.Id))
                         .Select(c => ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Corridor, c.Id))).ToList();
                     sb.AppendLine(users.Count == 0 ? "Används inte av något stråk" : "Används av: " + string.Join(", ", users));
-                    if (t.IsStartPlace) {
-                        sb.AppendLine("Startplats: " + StartPlaces.Title(t));
-                        List<string> classes = StartPlaces.Entries(t.StartClasses);
-                        if (classes.Count > 0)
-                            sb.AppendLine($"Klasser ({classes.Count}): " + string.Join(", ", classes));
-                        sb.AppendLine("Från arenan: " + StartPlaces.WalkText(StartPlaces.Walk(data, t, mapScale)));
-                    }
+                    StartPlace place = t.IsFinish ? null : StartPlaces.At(data, t.Location, mapScale > 0 ? 50 * 1000 / mapScale : 5);
+                    if (place != null)
+                        sb.AppendLine("Ligger vid " + StartPlaces.Title(place));
                     break;
                 }
                 case ZoneObjectKind.StartRoute: {
-                    CorridorTerminal t = data.FindTerminal(obj.Id);
+                    StartPlace t = data.FindStartPlace(obj.Id);
                     if (t == null) { text = ""; return false; }
                     sb.AppendLine("Väg från arenans närmaste kant till " + StartPlaces.Title(t));
                     sb.AppendLine(StartPlaces.WalkText(StartPlaces.Walk(data, t, mapScale)));
+                    List<string> classes = StartPlaces.Entries(t.Classes);
+                    if (classes.Count > 0)
+                        sb.AppendLine($"Klasser ({classes.Count}): " + string.Join(", ", classes));
                     sb.AppendLine(t.Via.Count == 0 ? "Fågelvägen. Dra i linjen för att lägga till brytpunkter." : $"{t.Via.Count} brytpunkter. Ta bort linjen för att räta ut den till fågelvägen.");
                     break;
                 }

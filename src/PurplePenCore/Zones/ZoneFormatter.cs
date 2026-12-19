@@ -4,6 +4,7 @@
 // clicked or selected yet: editing comes in a later step.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using PurplePen.Graphics2D;
 using PurplePen.MapModel;
@@ -71,6 +72,10 @@ namespace PurplePen.Zones
             if (data == null || data.IsEmpty)
                 return;
 
+            // Start places follow PurplePen's starts when they are moved.
+            if (data.StartPlaces.Count > 0)
+                StartPlaces.UpdateLocations(data, PurplePenStarts(eventDB));
+
             options = options ?? ZoneViewSettings.CreateDrawingOptions();
             AddToLayout(data, layout, appearance, layer, options);
 
@@ -124,6 +129,16 @@ namespace PurplePen.Zones
 
             options = options ?? ZoneViewSettings.CreateDrawingOptions();
             AddLines(ZoneDrawing.Create(data, options), new Dictionary<uint, SpecialColor>(), layout, appearance, layer);
+        }
+
+        /// <summary>PurplePen's starts: the controls of kind start, with their places on the map.</summary>
+        public static List<(int controlId, PointF location)> PurplePenStarts(EventDB eventDB)
+        {
+            return eventDB.AllControlPointPairs
+                .Where(pair => pair.Value.kind == ControlPointKind.Start)
+                .OrderBy(pair => pair.Key.id)
+                .Select(pair => (pair.Key.id, pair.Value.location))
+                .ToList();
         }
 
         static void AddLines(IEnumerable<ZoneDrawingLine> lines, Dictionary<uint, SpecialColor> colors, CourseLayout layout, CourseAppearance appearance, CourseLayer layer)
