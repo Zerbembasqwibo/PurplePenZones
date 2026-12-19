@@ -106,6 +106,20 @@ namespace PurplePen.Zones
                 AddLines(labels, lines, box, ZoneDrawing.ReadableTextColor(ZoneDrawing.ZoneColor(zone.Kind)), halo);
             }
 
+            // Start places: "Start 3 Chalmers · 1 240 m" beside the walk from the arena (red if too long).
+            if (options.ShowStartWalks) {
+                foreach (StartWalk walk in StartPlaces.Walks(data, mapScale)) {
+                    string text = StartPlaces.Title(walk.Start) + (walk.Route != null ? " \u00b7 " + ShortMeters(walk.Meters) : "");
+                    List<Line> lines = new List<Line> { new Line { Text = Shorten(text), DigitHeight = NameDigitHeight, Bold = walk.TooLong || walk.WeekTooLong } };
+                    SizeF size = Size(lines);
+                    RectangleF box = walk.Route != null
+                        ? placer.PlaceBesideLine(size, walk.Route, new List<PointF[]>())
+                        : placer.PlaceBesidePoint(size, walk.Start.Location, 3.5F);
+                    uint color = walk.TooLong || walk.WeekTooLong ? ZoneDrawing.WarningColor : ZoneDrawing.StartWalkColor;
+                    AddLines(labels, lines, box, color, halo);
+                }
+            }
+
             // Function places: the letter in the ring, and the name beside it.
             foreach (Facility f in facilities) {
                 uint color = ZoneDrawing.FacilityColor(f.Kind);
@@ -133,6 +147,9 @@ namespace PurplePen.Zones
                 return zone.Name.Trim();
             return zone.IsLine ? ZoneInfo.ParkingLayoutName(zone.ParkingLayout) : ZoneInfo.KindName(zone.Kind);
         }
+
+        static string ShortMeters(double meters)
+            => (Math.Round(meters / 10) * 10).ToString("N0", CultureInfo.GetCultureInfo("sv-SE")) + " m";
 
         static string Shorten(string text) => text.Length <= MaxNameLength ? text : text.Substring(0, MaxNameLength - 1).TrimEnd() + "\u2026";
 

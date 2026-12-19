@@ -206,6 +206,15 @@ namespace PurplePen.Zones
             SetData(newData);
         }
 
+        /// <summary>Inserts a corner; see ZoneData.InsertCorner.</summary>
+        public void InsertCorner(ZoneObjectRef obj, int index, System.Drawing.PointF location)
+        {
+            ZoneData newData = data.Clone();
+            if (!newData.InsertCorner(obj, index, location))
+                throw new ArgumentException($"Can't insert corner {index} in {obj}");
+            SetData(newData);
+        }
+
         /// <summary>Replaces all zone data at once (one undo step).</summary>
         public void ReplaceAll(ZoneData newData)
         {

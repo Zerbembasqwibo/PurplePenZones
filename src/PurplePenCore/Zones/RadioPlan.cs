@@ -132,8 +132,7 @@ namespace PurplePen.Zones
         /// <summary>The class names of a group, as written ("D21E, H21E").</summary>
         public static List<string> ParseClasses(string text)
         {
-            return (text ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
-                               .Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+            return StartPlaces.Entries(text);   // "Blå 2,5" stays one class
         }
     }
 

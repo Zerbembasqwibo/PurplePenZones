@@ -23,21 +23,22 @@ namespace PurplePen.Zones
         public static bool ShowFacilities = false;     // function places are hidden from the start, to keep the view clean
         public static bool ZonesOnTop = false;         // draw zones over corridors instead of under them
         public static bool TextOutline = true;         // thin white outline around texts
+        public static bool ShowStartWalks = true;      // start places and the walk to them
         public static readonly HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         // "Only courses": everything of the zone layer off at once, and back as it was.
-        static (bool zones, bool corridors, bool routes, bool names, bool warnings, bool facilities)? saved;
+        static (bool zones, bool corridors, bool routes, bool names, bool warnings, bool facilities, bool walks)? saved;
 
         public static bool OnlyCourses => saved.HasValue;
 
         public static void SetOnlyCourses(bool on)
         {
             if (on && !saved.HasValue) {
-                saved = (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities);
-                ShowZones = ShowCorridors = ShowShortestRoutes = ShowNames = ShowWarnings = ShowFacilities = false;
+                saved = (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities, ShowStartWalks);
+                ShowZones = ShowCorridors = ShowShortestRoutes = ShowNames = ShowWarnings = ShowFacilities = ShowStartWalks = false;
             }
             else if (!on && saved.HasValue) {
-                (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities) = saved.Value;
+                (ShowZones, ShowCorridors, ShowShortestRoutes, ShowNames, ShowWarnings, ShowFacilities, ShowStartWalks) = saved.Value;
                 saved = null;
             }
         }
@@ -53,6 +54,7 @@ namespace PurplePen.Zones
                 ShowFacilities = ShowFacilities,
                 ZonesOnTop = ZonesOnTop,
                 TextOutline = TextOutline,
+                ShowStartWalks = ShowStartWalks,
             };
             options.HiddenLevels.UnionWith(HiddenLevels);
             return options;
@@ -142,6 +144,9 @@ namespace PurplePen.Zones
                     Facility f = data.FindFacility(obj.Id);
                     if (f == null) return "";
                     return !string.IsNullOrWhiteSpace(f.Name) ? f.Name : FacilityKindName(f.Kind);
+                case ZoneObjectKind.StartRoute:
+                    CorridorTerminal st = data.FindTerminal(obj.Id);
+                    return st == null ? "" : "Väg till " + StartPlaces.Title(st);
                 default:
                     return "";
             }
@@ -253,6 +258,21 @@ namespace PurplePen.Zones
                     List<string> users = data.Corridors.Where(c => c.StartIds.Contains(t.Id) || c.FinishIds.Contains(t.Id))
                         .Select(c => ObjectName(data, new ZoneObjectRef(ZoneObjectKind.Corridor, c.Id))).ToList();
                     sb.AppendLine(users.Count == 0 ? "Används inte av något stråk" : "Används av: " + string.Join(", ", users));
+                    if (t.IsStartPlace) {
+                        sb.AppendLine("Startplats: " + StartPlaces.Title(t));
+                        List<string> classes = StartPlaces.Entries(t.StartClasses);
+                        if (classes.Count > 0)
+                            sb.AppendLine($"Klasser ({classes.Count}): " + string.Join(", ", classes));
+                        sb.AppendLine("Från arenan: " + StartPlaces.WalkText(StartPlaces.Walk(data, t, mapScale)));
+                    }
+                    break;
+                }
+                case ZoneObjectKind.StartRoute: {
+                    CorridorTerminal t = data.FindTerminal(obj.Id);
+                    if (t == null) { text = ""; return false; }
+                    sb.AppendLine("Väg från arenans närmaste kant till " + StartPlaces.Title(t));
+                    sb.AppendLine(StartPlaces.WalkText(StartPlaces.Walk(data, t, mapScale)));
+                    sb.AppendLine(t.Via.Count == 0 ? "Fågelvägen. Dra i linjen för att lägga till brytpunkter." : $"{t.Via.Count} brytpunkter. Ta bort linjen för att räta ut den till fågelvägen.");
                     break;
                 }
                 case ZoneObjectKind.Facility: {

@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Xml;
 
 namespace PurplePen.Zones
@@ -39,6 +40,14 @@ namespace PurplePen.Zones
                     writer.WriteAttributeString("control", XmlConvert.ToString(t.ControlPointId));
                 if (!string.IsNullOrEmpty(t.Name))
                     writer.WriteAttributeString("name", t.Name);
+                if (!string.IsNullOrWhiteSpace(t.StartNumber))
+                    writer.WriteAttributeString("start-number", t.StartNumber);
+                if (!string.IsNullOrWhiteSpace(t.StartClasses))
+                    writer.WriteAttributeString("start-classes", t.StartClasses);
+                if (t.OtherStagesMeters.HasValue)
+                    writer.WriteAttributeString("other-stages-m", XmlConvert.ToString(t.OtherStagesMeters.Value));
+                if (t.Via.Count > 0)
+                    writer.WriteAttributeString("via", string.Join(" ", t.Via.Select(p => XmlConvert.ToString(p.X) + "," + XmlConvert.ToString(p.Y))));
                 writer.WriteEndElement();
             }
 
@@ -108,6 +117,18 @@ namespace PurplePen.Zones
                 writer.WriteAttributeString("description", item.Description ?? "");
                 writer.WriteAttributeString("tape", item.TapeType ?? "");
                 writer.WriteAttributeString("meters", XmlConvert.ToString(item.Meters));
+                writer.WriteEndElement();
+            }
+
+            if (!data.StartRules.IsDefault) {
+                writer.WriteStartElement("start-rules");
+                writer.WriteAttributeString("max-stage-percent", XmlConvert.ToString(data.StartRules.MaxStagePercent));
+                foreach ((string number, double meters) in data.StartRules.MaxWeekMeters) {
+                    writer.WriteStartElement("start");
+                    writer.WriteAttributeString("number", number);
+                    writer.WriteAttributeString("max-week-m", XmlConvert.ToString(meters));
+                    writer.WriteEndElement();
+                }
                 writer.WriteEndElement();
             }
 
@@ -186,6 +207,7 @@ namespace PurplePen.Zones
                     case "km-time": ReadKmTime(reader, data); break;
                     case "manual-tape": ReadManualTape(reader, data); break;
                     case "radio-rules": ReadRadioRules(reader, data); break;
+                    case "start-rules": ReadStartRules(reader, data); break;
                     default: reader.Skip(); break;
                 }
             }
@@ -200,8 +222,23 @@ namespace PurplePen.Zones
                 IsFinish = reader.GetAttribute("kind") == "finish",
                 Location = new PointF(FloatAttr(reader, "x"), FloatAttr(reader, "y")),
                 ControlPointId = IntAttr(reader, "control", 0),
-                Name = reader.GetAttribute("name") ?? ""
+                Name = reader.GetAttribute("name") ?? "",
+                StartNumber = reader.GetAttribute("start-number") ?? "",
+                StartClasses = reader.GetAttribute("start-classes") ?? "",
             };
+            string other = reader.GetAttribute("other-stages-m");
+            if (other != null && double.TryParse(other, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double meters) && meters >= 0)
+                t.OtherStagesMeters = meters;
+            string via = reader.GetAttribute("via");
+            if (!string.IsNullOrWhiteSpace(via)) {
+                foreach (string pair in via.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
+                    string[] xy = pair.Split(',');
+                    if (xy.Length == 2 &&
+                        float.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+                        float.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                        t.Via.Add(new PointF(x, y));
+                }
+            }
             reader.Skip();
             data.Terminals.Add(t);
         }
@@ -292,6 +329,31 @@ namespace PurplePen.Zones
             string text = reader.GetAttribute(name);
             return text != null && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
                 ? v : defaultValue;
+        }
+
+        static void ReadStartRules(XmlReader reader, ZoneData data)
+        {
+            StartPlaceRules r = new StartPlaceRules { MaxStagePercent = DoubleAttr(reader, "max-stage-percent", 30) };
+            if (!reader.IsEmptyElement) {
+                reader.ReadStartElement();
+                while (reader.NodeType != XmlNodeType.EndElement && !reader.EOF) {
+                    if (reader.NodeType == XmlNodeType.Element && reader.Name == "start") {
+                        r.MaxWeekMeters.Add((reader.GetAttribute("number") ?? "", DoubleAttr(reader, "max-week-m", 0)));
+                        reader.Skip();
+                    }
+                    else if (reader.NodeType == XmlNodeType.Element) {
+                        reader.Skip();
+                    }
+                    else {
+                        reader.Read();
+                    }
+                }
+                reader.ReadEndElement();
+            }
+            else {
+                reader.Skip();
+            }
+            data.StartRules = r;
         }
 
         static void ReadRadioRules(XmlReader reader, ZoneData data)

@@ -182,7 +182,23 @@ namespace PurplePen.Zones
         public int ControlPointId;   // 0 if not tied to a control point of the event
         public string Name = "";
 
-        public CorridorTerminal Clone() => (CorridorTerminal)MemberwiseClone();
+        // A start that is a start place of the event ("Start 3", Chalmers): its number, the classes
+        // that start there, and the walk from the arena, drawn through the bend points in Via
+        // (none: as the crow flies). OtherStagesMeters is the walk to this start on the other
+        // stages of the week, for checking the week's total; null if not known.
+        public string StartNumber = "";
+        public string StartClasses = "";
+        public List<PointF> Via = new List<PointF>();
+        public double? OtherStagesMeters;
+
+        public bool IsStartPlace => !IsFinish && !string.IsNullOrWhiteSpace(StartNumber);
+
+        public CorridorTerminal Clone()
+        {
+            CorridorTerminal t = (CorridorTerminal)MemberwiseClone();
+            t.Via = new List<PointF>(Via);
+            return t;
+        }
     }
 
     /// <summary>Kinds of function place: things placed roughly in the terrain during planning.</summary>
@@ -261,7 +277,7 @@ namespace PurplePen.Zones
         public ZoneClass Clone() => (ZoneClass)MemberwiseClone();
     }
 
-    public enum ZoneObjectKind { Zone, Corridor, Terminal, Facility }
+    public enum ZoneObjectKind { Zone, Corridor, Terminal, Facility, StartRoute }
 
     /// <summary>Refers to one zone, corridor, or start or finish.</summary>
     public struct ZoneObjectRef
@@ -292,9 +308,10 @@ namespace PurplePen.Zones
         public List<ManualTapeItem> ManualTape = new List<ManualTapeItem>();   // e.g. the finish funnel
         public List<Facility> Facilities = new List<Facility>();
         public RadioRules RadioRules = RadioRules.CreateDefault();
+        public StartPlaceRules StartRules = StartPlaceRules.CreateDefault();
 
         public bool IsEmpty => Zones.Count == 0 && Corridors.Count == 0 && Terminals.Count == 0 && Classes.Count == 0 && KmTime.IsDefault
-                               && ManualTape.Count == 0 && Facilities.Count == 0 && RadioRules.IsDefault;
+                               && ManualTape.Count == 0 && Facilities.Count == 0 && RadioRules.IsDefault && StartRules.IsDefault;
 
         /// <summary>The difficulty levels of the classes that run a course (empty if none).</summary>
         public List<DifficultyLevel> LevelsOfCourse(int courseId)
@@ -385,6 +402,13 @@ namespace PurplePen.Zones
             if (terminal != null)
                 return new ZoneObjectRef(ZoneObjectKind.Terminal, terminal.Id);
 
+            // The walk from the arena to a start place.
+            foreach (CorridorTerminal t in Terminals.Where(t => t.IsStartPlace)) {
+                PointF[] route = StartPlaces.RouteFor(this, t);
+                if (route != null && Enumerable.Range(0, route.Length - 1).Any(i => ZoneGeometry.DistanceToSegment(point, route[i], route[i + 1]) <= tolerance))
+                    return new ZoneObjectRef(ZoneObjectKind.StartRoute, t.Id);
+            }
+
             if (includeFacilities) {
                 // Anywhere in the ring counts, however far the view is zoomed in.
                 float facilityTolerance = Math.Max(tolerance, ZoneDrawing.FacilityRadius);
@@ -431,12 +455,73 @@ namespace PurplePen.Zones
                 case ZoneObjectKind.Facility:
                     Facility f = FindFacility(obj.Id);
                     return f == null ? null : new[] { f.Location };
+                case ZoneObjectKind.StartRoute:
+                    CorridorTerminal st = FindTerminal(obj.Id);
+                    return st == null ? null : StartPlaces.RouteFor(this, st);
                 default:
                     return null;
             }
         }
 
         /// <summary>The corner of an object nearest to a point, within tolerance (map mm); -1 if none.</summary>
+        /// <summary>
+        /// Inserts a corner so that it gets the given index (between the corners index-1 and index).
+        /// Works for zones, corridors and the walks to start places. False if it can't be done.
+        /// </summary>
+        public bool InsertCorner(ZoneObjectRef obj, int index, PointF location)
+        {
+            switch (obj.Kind) {
+                case ZoneObjectKind.Zone: {
+                    Zone z = Zones.FirstOrDefault(x => x.Id == obj.Id);
+                    if (z == null || index < 1 || index > z.Points.Length) return false;
+                    List<PointF> points = z.Points.ToList();
+                    points.Insert(index, location);
+                    z.Points = points.ToArray();
+                    return true;
+                }
+                case ZoneObjectKind.Corridor: {
+                    Corridor c = Corridors.FirstOrDefault(x => x.Id == obj.Id);
+                    if (c == null || index < 1 || index > c.Points.Length) return false;
+                    List<PointF> points = c.Points.ToList();
+                    points.Insert(index, location);
+                    c.Points = points.ToArray();
+                    return true;
+                }
+                case ZoneObjectKind.StartRoute: {
+                    CorridorTerminal t = FindTerminal(obj.Id);
+                    if (t == null || index < 1 || index > t.Via.Count + 1) return false;
+                    t.Via.Insert(index - 1, location);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// The edge of an object nearest a point, within tolerance: the index of the corner a new
+        /// corner there would get (1 for the edge between corners 0 and 1). -1 if none.
+        /// Closed shapes include the edge from the last corner back to the first.
+        /// </summary>
+        public int FindEdge(ZoneObjectRef obj, PointF point, float tolerance)
+        {
+            PointF[] points = GetPoints(obj);
+            if (points == null || points.Length < 2 || obj.Kind == ZoneObjectKind.Terminal || obj.Kind == ZoneObjectKind.Facility)
+                return -1;
+            bool closed = obj.Kind == ZoneObjectKind.Corridor || (obj.Kind == ZoneObjectKind.Zone && !(Zones.FirstOrDefault(z => z.Id == obj.Id)?.IsLine ?? true));
+            int edges = closed ? points.Length : points.Length - 1;
+            int best = -1;
+            double bestDistance = tolerance;
+            for (int i = 0; i < edges; ++i) {
+                double d = ZoneGeometry.DistanceToSegment(point, points[i], points[(i + 1) % points.Length]);
+                if (d <= bestDistance) {
+                    best = i + 1;
+                    bestDistance = d;
+                }
+            }
+            return best;
+        }
+
         public int FindCorner(ZoneObjectRef obj, PointF point, float tolerance)
         {
             PointF[] points = GetPoints(obj);
@@ -478,6 +563,12 @@ namespace PurplePen.Zones
                     if (f == null || index != 0) return false;
                     f.Location = newLocation;
                     return true;
+                case ZoneObjectKind.StartRoute:
+                    // Only the bend points move; the ends follow the arena and the start.
+                    CorridorTerminal st = FindTerminal(obj.Id);
+                    if (st == null || index < 1 || index > st.Via.Count) return false;
+                    st.Via[index - 1] = newLocation;
+                    return true;
                 default:
                     return false;
             }
@@ -501,6 +592,12 @@ namespace PurplePen.Zones
                     return true;
                 case ZoneObjectKind.Facility:
                     return Facilities.RemoveAll(f => f.Id == obj.Id) > 0;
+                case ZoneObjectKind.StartRoute:
+                    // Removing the walk makes it straight again (as the crow flies).
+                    CorridorTerminal st = FindTerminal(obj.Id);
+                    if (st == null) return false;
+                    st.Via.Clear();
+                    return true;
                 default:
                     return false;
             }
@@ -525,6 +622,7 @@ namespace PurplePen.Zones
             d.ManualTape = ManualTape.Select(m => m.Clone()).ToList();
             d.Facilities = Facilities.Select(f => f.Clone()).ToList();
             d.RadioRules = RadioRules.Clone();
+            d.StartRules = StartRules.Clone();
             return d;
         }
     }

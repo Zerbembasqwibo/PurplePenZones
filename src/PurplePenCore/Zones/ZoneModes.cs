@@ -282,6 +282,9 @@ namespace PurplePen.Zones
                     if (corridor != null)
                         outline = Closed(corridor.Points);
                     break;
+                case ZoneObjectKind.StartRoute:
+                    outline = Store.Data.GetPoints(obj);
+                    break;
                 case ZoneObjectKind.Terminal:
                 case ZoneObjectKind.Facility:
                     PointF[] point = Store.Data.GetPoints(obj);
@@ -349,6 +352,7 @@ namespace PurplePen.Zones
         ZoneObjectRef? selected;
         ZoneObjectRef? hovered;
         int dragCorner = -1;
+        bool dragInserts;                 // the dragged corner is new, made by dragging an edge
         PointF[] dragPoints;              // points of the selected object while a corner is dragged
         float lastPixelSize = 0.1F;
 
@@ -364,7 +368,7 @@ namespace PurplePen.Zones
 
         public override string StatusText => clickOpensProperties
             ? "Klicka på en zon, ett stråk, en start eller ett mål för att ändra egenskaperna. Esc avslutar."
-            : "Klicka på en zon eller ett stråk och dra i hörnen. Starter och mål dras direkt. Högerklick: egenskaper. Esc avslutar.";
+            : "Klicka på en zon, ett stråk eller en startväg och dra i hörnen, eller i en kant för ett nytt hörn. Starter och mål dras direkt. Högerklick: egenskaper. Esc avslutar.";
 
         public override MousePointerShape GetMouseCursor(Pane pane, PointF location, float pixelSize)
         {
@@ -473,11 +477,31 @@ namespace PurplePen.Zones
                     displayUpdateNeeded = true;
                 }
 
+                // A walk to a start place can be dragged straight away, to bend it.
+                if (hit.HasValue && hit.Value.Kind == ZoneObjectKind.StartRoute && !Nullable.Equals(hit, selected)) {
+                    selected = hit;
+                    displayUpdateNeeded = true;
+                }
+
                 int corner = CornerAt(location, pixelSize);
-                if (corner >= 0) {
+                if (corner >= 0 && !(selected.Value.Kind == ZoneObjectKind.StartRoute && (corner == 0 || corner == Store.Data.GetPoints(selected.Value).Length - 1))) {
                     dragCorner = corner;
+                    dragInserts = false;
                     dragPoints = Store.Data.GetPoints(selected.Value);
                     return DragAction.ImmediateDrag;
+                }
+
+                // Dragging an edge of the selected zone, corridor or walk makes a new corner there.
+                if (selected.HasValue && corner < 0) {
+                    int edge = Store.Data.FindEdge(selected.Value, location, pixelSize * HITDISTANCE);
+                    if (edge > 0) {
+                        List<PointF> points = Store.Data.GetPoints(selected.Value).ToList();
+                        points.Insert(edge, location);
+                        dragPoints = points.ToArray();
+                        dragCorner = edge;
+                        dragInserts = true;
+                        return DragAction.ImmediateDrag;
+                    }
                 }
             }
             return DragAction.DelayedMapPan;
@@ -497,7 +521,10 @@ namespace PurplePen.Zones
                 UndoMgr undoMgr = controller.GetUndoMgr();
                 undoMgr.BeginCommand(7104, CommandNameText.MoveObject);
                 try {
-                    Store.MoveCorner(selected.Value, dragCorner, location);
+                    if (dragInserts)
+                        Store.InsertCorner(selected.Value, dragCorner, location);
+                    else
+                        Store.MoveCorner(selected.Value, dragCorner, location);
                 }
                 finally {
                     undoMgr.EndCommand(7104);

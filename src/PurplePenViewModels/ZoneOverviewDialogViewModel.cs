@@ -63,7 +63,10 @@ namespace PurplePen.ViewModels
             foreach (CorridorTerminal t in data.Terminals) {
                 ZoneObjectRef r = new ZoneObjectRef(ZoneObjectKind.Terminal, t.Id);
                 int users = data.Corridors.Count(c => c.StartIds.Contains(t.Id) || c.FinishIds.Contains(t.Id));
-                vm.Add(t.IsFinish ? "Mål för stråk" : "Start för stråk", t.Name ?? "", users == 0 ? "används inte" : $"{users} stråk", r);
+                string info = users == 0 ? "används inte" : $"{users} stråk";
+                if (t.IsStartPlace)
+                    info = StartPlaces.WalkText(StartPlaces.Walk(data, t, mapScale)) + ", " + info;
+                vm.Add(t.IsFinish ? "Mål för stråk" : t.IsStartPlace ? "Start " + t.StartNumber.Trim() : "Start för stråk", t.Name ?? "", info, r);
             }
             foreach (Facility f in data.Facilities) {
                 ZoneObjectRef r = new ZoneObjectRef(ZoneObjectKind.Facility, f.Id);

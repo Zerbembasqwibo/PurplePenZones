@@ -96,9 +96,9 @@ namespace PurplePen.ViewModels
         }
 
         /// <summary>Template classes whose names aren't used yet.</summary>
-        private List<(string name, DifficultyLevel level)> MissingTemplateClasses()
+        private List<(string name, DifficultyLevel level)> MissingTemplateClasses(List<(string name, DifficultyLevel level)>? template = null)
         {
-            return ZoneClassTemplate.Swedish()
+            return (template ?? ZoneClassTemplate.Swedish())
                 .Where(t => !Rows.Any(r => string.Equals(r.Name.Trim(), t.name, System.StringComparison.CurrentCultureIgnoreCase)))
                 .ToList();
         }
@@ -108,7 +108,10 @@ namespace PurplePen.ViewModels
         {
             List<DifficultyLevel> levels = DifficultyLevelInfo.AllLevels.ToList();
             List<(ZoneClassRow, int)> result = new List<(ZoneClassRow, int)>();
-            foreach ((string name, DifficultyLevel level) in ZoneClassTemplate.Swedish()) {
+            // O-Ringen's classes first, then the Swedish template for names not among them.
+            List<(string name, DifficultyLevel level)> templates = StartPlaces.ORingenClasses();
+            templates.AddRange(ZoneClassTemplate.Swedish().Where(s => !templates.Any(o => string.Equals(o.name, s.name, System.StringComparison.CurrentCultureIgnoreCase))));
+            foreach ((string name, DifficultyLevel level) in templates) {
                 foreach (ZoneClassRow row in Rows.Where(r => string.Equals(r.Name.Trim(), name, System.StringComparison.CurrentCultureIgnoreCase))) {
                     if (row.LevelIndex != levels.IndexOf(level))
                         result.Add((row, levels.IndexOf(level)));
@@ -122,6 +125,27 @@ namespace PurplePen.ViewModels
         {
             foreach ((string name, DifficultyLevel level) in MissingTemplateClasses())
                 AddRow(0, name, level, 0);
+        }
+
+        /// <summary>Adds O-Ringen's classes whose names aren't used yet.</summary>
+        public void AddORingenClasses()
+        {
+            foreach ((string name, DifficultyLevel level) in MissingTemplateClasses(StartPlaces.ORingenClasses()))
+                AddRow(0, name, level, 0);
+        }
+
+        [RelayCommand]
+        private async Task ConfirmAddORingenClasses()
+        {
+            int count = MissingTemplateClasses(StartPlaces.ORingenClasses()).Count;
+            if (count == 0) {
+                await Message("Alla O-Ringens klasser finns redan i listan.", MessageBoxButtons.Ok, MessageBoxIcon.Information);
+                return;
+            }
+            string message = $"{count} av O-Ringens klasser läggs till i listan, med en föreslagen färg som går att ändra. " +
+                             "Klasser som redan finns ändras inte.\n\nVill du fortsätta?";
+            if (await Message(message, MessageBoxButtons.YesNo, MessageBoxIcon.Warning))
+                AddORingenClasses();
         }
 
         /// <summary>Gives the classes whose names are in the Swedish template the template's color again.</summary>

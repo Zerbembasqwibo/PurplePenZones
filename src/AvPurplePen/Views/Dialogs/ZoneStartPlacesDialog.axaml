@@ -1,0 +1,112 @@
+<!--
+    ZoneStartPlacesDialog.axaml (PurplePenZones fork)
+    Start places: number, name and classes of each start, the walk from the arena with its
+    limit, and the limits per start number. Data comes from ZoneStartPlacesDialogViewModel.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PurplePen.ViewModels"
+        xmlns:resx="using:AvPurplePen"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="1000" d:DesignHeight="680"
+        x:Class="AvPurplePen.Views.ZoneStartPlacesDialog"
+        Classes="dialog"
+        x:DataType="vm:ZoneStartPlacesDialogViewModel"
+        Title="Startplatser"
+        Icon="/Assets/transparent.ico"
+        Width="1000"
+        Height="680"
+        CanResize="True"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBox.cell">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,0"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="#C00000"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="12">
+        <UniformGrid DockPanel.Dock="Bottom" HorizontalAlignment="Right" Rows="1" ColumnSpacing="8" Margin="0,12,0,0">
+            <Button Content="{resx:Localize OKButton}" MinWidth="85" HorizontalContentAlignment="Center" IsDefault="True" Click="OkButton_Click"/>
+            <Button Content="{resx:Localize CancelButton}" MinWidth="85" HorizontalContentAlignment="Center" IsCancel="True" Click="CancelButton_Click"/>
+        </UniformGrid>
+
+        <ScrollViewer>
+            <StackPanel Spacing="4">
+                <TextBlock TextWrapping="Wrap"
+                           Text="Varje start för stråk med ett startnummer är en startplats. Vägen mäts från arenans närmaste kant till starten, som fågelvägen tills du drar i linjen på kartan (Ändra form) och lägger till brytpunkter. Klasser skrivs med · eller komma emellan; H50-1 och H50-2 räknas som H50."/>
+                <TextBlock IsVisible="{Binding HasNoStarts}" Classes="warning"
+                           Text="Det finns inga starter för stråk. Lägg ut dem först (Zoner och stråk › Start för stråk)."/>
+                <TextBlock IsVisible="{Binding HasNoArena}" Classes="warning"
+                           Text="Det finns ingen arena-zon, så vägen till starterna kan inte mätas. Rita en zon av typen Arena."/>
+                <Button Content="Fyll i O-Ringens startplatser" Command="{Binding FillORingenStartsCommand}" HorizontalAlignment="Left" Margin="0,4,0,4"/>
+
+                <Grid ColumnDefinitions="60,6,150,6,*,6,90,6,240,6,90">
+                    <TextBlock Grid.Column="0" Text="Nr" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Namn" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="4" Text="Klasser" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="6" Text="Övr. etapper m" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="8" Text="Väg från arenan" FontWeight="SemiBold"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneStartPlaceRow">
+                            <Grid ColumnDefinitions="60,6,150,6,*,6,90,6,240,6,90" Margin="0,0,0,6">
+                                <TextBox Grid.Column="0" Classes="cell" Text="{Binding Number, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="2" Classes="cell" Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="4" Classes="cell" Text="{Binding Classes, Mode=TwoWay}"/>
+                                <TextBox Grid.Column="6" Classes="cell" Text="{Binding OtherStages, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="8" Classes="cell" Classes.warning="{Binding IsTooLong}" Text="{Binding WalkText}"/>
+                                <Button Grid.Column="10" Content="Fågelväg" Command="{Binding StraightenCommand}" Height="32" MinHeight="32"
+                                        VerticalAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding UnplacedClasses}" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,0"/>
+
+                <TextBlock FontWeight="SemiBold" Text="Rekommenderad längsta väg under veckan" Margin="0,14,0,0"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock VerticalAlignment="Center" Text="Ingen enskild etapp får vara mer än"/>
+                    <TextBox Classes="cell" Width="60" Text="{Binding MaxStagePercent, Mode=TwoWay}"/>
+                    <TextBlock VerticalAlignment="Center" Text="% av veckans längsta väg."/>
+                    <Button Content="Återställ förval" Command="{Binding ResetLimitsCommand}" Margin="12,0,0,0"/>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Limits}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneStartLimitRow">
+                            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,16,0">
+                                <TextBlock VerticalAlignment="Center" Text="Start"/>
+                                <TextBox Classes="cell" Width="44" Text="{Binding Number, Mode=TwoWay}"/>
+                                <TextBox Classes="cell" Width="80" Text="{Binding MaxWeek, Mode=TwoWay}"/>
+                                <TextBlock VerticalAlignment="Center" Text="m"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

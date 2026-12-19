@@ -157,6 +157,7 @@ namespace PurplePen.ViewModels
         [ObservableProperty] bool zonesOnTopChecked = false;
         [ObservableProperty] bool textOutlineChecked = true;
         [ObservableProperty] bool onlyCoursesChecked = false;
+        [ObservableProperty] bool showStartWalksChecked = true;
         [ObservableProperty] bool showGreenCorridorsChecked = true;
         [ObservableProperty] bool showWhiteCorridorsChecked = true;
         [ObservableProperty] bool showYellowCorridorsChecked = true;
@@ -215,6 +216,35 @@ namespace PurplePen.ViewModels
         }
 
         [RelayCommand]
+        private void ToggleShowStartWalks()
+        {
+            ZoneViewSettings.ShowStartWalks = !ZoneViewSettings.ShowStartWalks;
+            SyncZoneViewChecks();
+            RedrawZones();
+        }
+
+        /// <summary>Start places: number, name and classes of each start, and the walk from the arena.</summary>
+        [RelayCommand]
+        private async Task EditStartPlaces()
+        {
+            if (controller == null) { return; }
+
+            EventDB eventDB = controller.GetEventDB();
+            ZoneStartPlacesDialogViewModel vm = ZoneStartPlacesDialogViewModel.Create(eventDB.Zones.Data, eventDB.GetEvent().mapScale);
+            if (!await Services.DialogService.ShowDialogAsync(vm)) { return; }
+
+            UndoMgr undoMgr = controller.GetUndoMgr();
+            undoMgr.BeginCommand(7113, "Ändra startplatser");
+            try {
+                vm.ApplyTo(eventDB.Zones);
+            }
+            finally {
+                undoMgr.EndCommand(7113);
+            }
+            controller.ForceChangeUpdate(true);
+        }
+
+        [RelayCommand]
         private void ToggleZonesOnTop()
         {
             ZoneViewSettings.ZonesOnTop = !ZoneViewSettings.ZonesOnTop;
@@ -251,6 +281,7 @@ namespace PurplePen.ViewModels
             ZonesOnTopChecked = ZoneViewSettings.ZonesOnTop;
             TextOutlineChecked = ZoneViewSettings.TextOutline;
             OnlyCoursesChecked = ZoneViewSettings.OnlyCourses;
+            ShowStartWalksChecked = ZoneViewSettings.ShowStartWalks;
         }
 
         [RelayCommand]

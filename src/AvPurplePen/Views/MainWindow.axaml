@@ -440,6 +440,8 @@
                                     ToggleType="CheckBox" IsChecked="{Binding ShowZoneWarningsChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Visa funktionsplatser" Command="{Binding ToggleShowFacilitiesCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ShowFacilitiesChecked, Mode=TwoWay}"/>
+                    <NativeMenuItem Header="Visa startplatser och avstånd" Command="{Binding ToggleShowStartWalksCommand}"
+                                    ToggleType="CheckBox" IsChecked="{Binding ShowStartWalksChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Zoner överst (annars stråk överst)" Command="{Binding ToggleZonesOnTopCommand}"
                                     ToggleType="CheckBox" IsChecked="{Binding ZonesOnTopChecked, Mode=TwoWay}"/>
                     <NativeMenuItem Header="Vit kant runt texter" Command="{Binding ToggleTextOutlineCommand}"
@@ -468,6 +470,7 @@
                     </NativeMenuItem>
                     <NativeMenuItemSeparator/>
                     <NativeMenuItem Header="Klasser och färger…" Command="{Binding EditZoneClassesCommand}"/>
+                    <NativeMenuItem Header="Startplatser…" Command="{Binding EditStartPlacesCommand}"/>
                     <NativeMenuItem Header="Banlängder från km-tid…" Command="{Binding EditCourseLengthsCommand}"/>
                     <NativeMenuItem Header="Materiallista snitsel…" Command="{Binding ShowTapeListCommand}"/>
                     <NativeMenuItem Header="Radio, förvarning och vätska…" Command="{Binding PlanRadioAndLiquidsCommand}"/>

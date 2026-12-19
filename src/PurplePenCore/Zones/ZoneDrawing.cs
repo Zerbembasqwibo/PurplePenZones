@@ -50,6 +50,7 @@ namespace PurplePen.Zones
         public bool ShowFacilities = false; // function places (liquids, radio, ...)
         public bool ZonesOnTop = false;     // zones drawn over corridors; normally corridors are on top
         public bool TextOutline = true;     // thin white outline around texts
+        public bool ShowStartWalks = true;  // start places and the walk to them from the arena
         public HashSet<DifficultyLevel> HiddenLevels = new HashSet<DifficultyLevel>();
 
         /// <summary>
@@ -139,6 +140,15 @@ namespace PurplePen.Zones
                 lines.AddRange(corridorLines);
             }
 
+            // The walk from the arena to each start place.
+            if (options.ShowStartWalks) {
+                foreach (CorridorTerminal t in data.Terminals.Where(t => t.IsStartPlace)) {
+                    PointF[] route = StartPlaces.RouteFor(data, t);
+                    if (route != null)
+                        lines.Add(new ZoneDrawingLine { Points = route, Color = StartWalkColor, Width = 0.35F, Dashed = true, DashLength = 2.0F, GapLength = 0.8F });
+                }
+            }
+
             // Function places on top of everything, as they are points.
             if (options.ShowFacilities) {
                 foreach (Facility f in data.Facilities)
@@ -173,6 +183,7 @@ namespace PurplePen.Zones
         }
 
         public const float FacilityRadius = 2.2F;
+        public const uint StartWalkColor = 0xFF303030;
 
         /// <summary>Color of a function place's ring and letter.</summary>
         public static uint FacilityColor(FacilityKind kind)

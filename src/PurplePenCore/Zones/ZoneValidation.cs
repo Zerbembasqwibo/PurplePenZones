@@ -228,6 +228,10 @@ namespace PurplePen.Zones
                 }
             }
 
+            // The course starts where its classes' start place is.
+            foreach ((string text, PointF at) in StartPlaces.CheckCourseStart(data, course, mapScale))
+                Add(text, at);
+
             // Liquids about every few km: one drawn near the course, at a control or between controls.
             if (mapScale > 0 && data.RadioRules.LiquidEveryKm > 0) {
                 CoursePositions positions = CoursePositions.Create(data, course, mapScale);
@@ -283,6 +287,16 @@ namespace PurplePen.Zones
                 ? "Kartan har inga områden med symbol 520 (eller ingen OCAD- eller OOM-karta är laddad)."
                 : $"Kartan har {mapAreas} områden med symbol 520. Kortaste vägarna går runt dem och sträckor genom dem rapporteras.");
             sb.AppendLine();
+
+            List<StartWalk> walks = StartPlaces.Walks(data, mapScale);
+            if (walks.Count > 0) {
+                sb.AppendLine("Startplatser, väg från arenan:");
+                foreach (StartWalk w in walks) {
+                    sb.AppendLine($"  {(w.TooLong || w.WeekTooLong ? "\u2022" : "\u2713")} {StartPlaces.Title(w.Start)}: {StartPlaces.WalkText(w)}");
+                    if (w.TooLong || w.WeekTooLong) ++total;
+                }
+                sb.AppendLine();
+            }
             List<CheckCourse> courseList = courses.ToList();
             foreach (CheckCourse course in courseList) {
                 List<string> problems = CheckDetailed(data, course, mapScale, courseList).Select(p => p.Text).ToList();
